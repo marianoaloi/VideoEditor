@@ -32,6 +32,35 @@ interface PanelStubProps {
   onBoxClick: (index: number, box: Box) => void
 }
 
+// jsdom never resolves an <img> load; stub the measurement so crop tests don't hang.
+vi.mock('../imageTriage/imageSize', () => ({
+  measureImage: () => Promise.resolve({ width: 100, height: 100 })
+}))
+
+interface CropDialogStubProps {
+  open: boolean
+  onAccept: (result: { crop: { x: number; y: number; w: number; h: number } | null }) => void
+  onCancel: () => void
+}
+
+// CropDialog is Konva-based; stub it like CropStage elsewhere, forwarding onAccept/onCancel.
+vi.mock('../../components/CropDialog', () => ({
+  default: (props: CropDialogStubProps) =>
+    props.open ? (
+      <div data-testid="crop-dialog">
+        <button
+          type="button"
+          onClick={() => props.onAccept({ crop: { x: 1, y: 2, w: 10, h: 10 } })}
+        >
+          accept-crop
+        </button>
+        <button type="button" onClick={() => props.onCancel()}>
+          cancel-crop
+        </button>
+      </div>
+    ) : null
+}))
+
 // Konva needs a real canvas; the panel is replaced by a stub that forwards the callbacks.
 vi.mock('./RecognitionPanel', () => ({
   default: (props: PanelStubProps) => (
@@ -168,7 +197,25 @@ function install(): void {
           version: 123
         }
       }
-    }
+    },
+    'recognition:crop': (r) => {
+      const { boxes } = r as { boxes: { id: string }[] }
+      return {
+        ok: true,
+        data: {
+          boxes: boxes.map((b) => ({ ...b, cx: 0.3 })),
+          backupPath: '/in/bkp/a.png',
+          width: 10,
+          height: 10,
+          version: 456
+        }
+      }
+    },
+    'recognition:cleanNames': () => ({ ok: true, data: { renamed: [] } }),
+    'recognition:expandGif': () => ({
+      ok: true,
+      data: { frames: [], sourceRenamedTo: '/in/x.gif.oldmotion' }
+    })
   }
   const bridge: RendererApi = {
     invoke: (channel, request) => {
@@ -534,5 +581,67 @@ describe('Recognition zoom window (spec §4.9)', () => {
     const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
     press('recognitionZoom.close')
     await waitFor(() => expect(dialog).not.toBeVisible())
+  })
+})
+
+describe('Recognition tools wired into the UI (Phase 9)', () => {
+  it('Shift+S opens the crop dialog; accepting a crop calls recognition:crop and updates the boxes', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.crop')
+    const dialog = await screen.findByTestId('crop-dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'accept-crop' }))
+
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).items[0].version).toBe(456)
+    })
+    expect(calls.map((c) => c.channel)).toContain('recognition:crop')
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].cx).toBe(0.3)
+  })
+
+  it('cancelling the crop dialog calls neither recognition:crop nor changes any box', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    press('recognition.crop')
+    const dialog = await screen.findByTestId('crop-dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'cancel-crop' }))
+    expect(calls.map((c) => c.channel)).not.toContain('recognition:crop')
+    expect(screen.queryByTestId('crop-dialog')).not.toBeInTheDocument()
+    expect(selectRecognition(store.getState()).items[0].version).toBe(0)
+  })
+
+  it('Clean Name calls recognition:cleanNames, then reopens the folder', async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    calls.length = 0
+    await user.click(screen.getByRole('button', { name: 'Clean Name' }))
+    await waitFor(() => expect(calls.map((c) => c.channel)).toContain('recognition:cleanNames'))
+    expect(calls.map((c) => c.channel)).toContain('recognition:openFolder')
+  })
+
+  it('an animated GIF in the folder is expanded into frame items on open', async () => {
+    handlers['recognition:openFolder'] = () => ({
+      ok: true,
+      data: {
+        sessionId: 's1',
+        root: '/in',
+        items: [item('g0', '/in/anim.gif')].map((i) => ({ ...i, kind: 'gif' as const }))
+      }
+    })
+    handlers['recognition:expandGif'] = () => ({
+      ok: true,
+      data: {
+        frames: ['/in/anim.gif_0.jpg', '/in/anim.gif_1.jpg'],
+        sourceRenamedTo: '/in/anim.gif.oldmotion'
+      }
+    })
+    const store = await mountAndOpen()
+    const state = selectRecognition(store.getState())
+    expect(state.items.map((i) => i.path)).toEqual(['/in/anim.gif_0.jpg', '/in/anim.gif_1.jpg'])
+    expect(state.items.every((i) => i.kind === 'image')).toBe(true)
   })
 })

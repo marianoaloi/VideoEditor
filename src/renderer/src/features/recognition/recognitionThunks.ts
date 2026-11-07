@@ -37,13 +37,46 @@ export const loadRecognitionConfig = createAppAsyncThunk(
   }
 )
 
+/** An animated GIF becomes N image items; the source is renamed to `.oldmotion` (spec §4.8). */
+async function expandGifs(
+  sessionId: string,
+  items: readonly RecognitionItem[]
+): Promise<RecognitionItem[]> {
+  const out: RecognitionItem[] = []
+  for (const item of items) {
+    if (item.kind !== 'gif') {
+      out.push(item)
+      continue
+    }
+    try {
+      const result = await call('recognition:expandGif', { sessionId, path: item.path })
+      out.push(
+        ...result.frames.map((framePath, i): RecognitionItem => ({
+          id: `${item.id}-${i}`,
+          path: framePath,
+          status: 'pending',
+          deleted: false,
+          kind: 'image',
+          manualBoxes: null,
+          aiBoxes: null,
+          version: 0
+        }))
+      )
+    } catch {
+      out.push(item) // not really animated (a single-frame .gif): keep it as-is
+    }
+  }
+  return out
+}
+
 export const openRecognitionFolder = createAppAsyncThunk(
   'recognition/openFolder',
   async (arg: { dir: string; recursive: boolean }, { dispatch, rejectWithValue }) => {
     dispatch(folderOpening({ recursive: arg.recursive }))
     try {
       const session = await call('recognition:openFolder', arg)
-      dispatch(folderOpened(session))
+      const items = await expandGifs(session.sessionId, session.items)
+      dispatch(folderOpened({ ...session, items }))
       void dispatch(loadRecognitionConfig())
       return
     } catch (error: unknown) {
@@ -350,5 +383,53 @@ export const stopAutoReview = createAppAsyncThunk(
   'recognition/stopAutoReview',
   (_: void, { dispatch }) => {
     dispatch(autoReviewStopped(null))
+  }
+)
+
+/** Crop (spec §4.8 `Shift+S`); boxes come back from main already clipped to the new frame. */
+export const cropActive = createAppAsyncThunk(
+  'recognition/cropActive',
+  async (crop: { x: number; y: number; w: number; h: number }, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const index = activeItemIndex(state.position, state.activePanel)
+    const item = activeItem(state.items, state.position, state.activePanel)
+    if (state.sessionId === null || item === null) return
+    try {
+      const result = await call('recognition:crop', {
+        sessionId: state.sessionId,
+        path: item.path,
+        crop,
+        boxes: item.manualBoxes ?? []
+      })
+      dispatch(
+        itemReplaced({
+          index,
+          item: { ...item, manualBoxes: result.boxes, aiBoxes: null, version: result.version }
+        })
+      )
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not crop the image', { detail: toSerializedError(error).message })
+      )
+    }
+  }
+)
+
+/** File menu "Clean Name" (spec §4.8): renames `-` to `_` across the folder, then rescans. */
+export const cleanRecognitionNames = createAppAsyncThunk(
+  'recognition/cleanNames',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    if (state.sessionId === null || state.root === null) return
+    try {
+      await call('recognition:cleanNames', { sessionId: state.sessionId })
+      await dispatch(openRecognitionFolder({ dir: state.root, recursive: state.recursive }))
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not clean the file names', {
+          detail: toSerializedError(error).message
+        })
+      )
+    }
   }
 )

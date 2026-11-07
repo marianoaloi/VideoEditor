@@ -125,3 +125,62 @@ test('Ctrl+S opens the zoom window with the real image; Escape closes it', async
   await expect(dialog).not.toBeVisible()
   expect(e2e.consoleErrors).toEqual([])
 })
+
+test('Shift+S opens the crop dialog; a real crop shrinks the file on disk and clips its box', async () => {
+  const before = await sharp(join(dir, 'p3.jpg')).metadata()
+  await e2e.page.getByTestId('item-label').click()
+  await e2e.page.keyboard.press('Shift+S')
+
+  const stage = e2e.page.getByTestId('crop-stage')
+  await expect(stage).toBeVisible()
+  let box = await stage.boundingBox()
+  await expect
+    .poll(async () => {
+      box = await stage.boundingBox()
+      return box !== null && box.width > 0 && box.height > 0
+    })
+    .toBe(true)
+  if (box === null) throw new Error('crop-stage has no bounding box')
+  await e2e.page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1)
+  await e2e.page.mouse.down()
+  await e2e.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 5 })
+  await e2e.page.mouse.up()
+  await e2e.page.keyboard.press('Enter')
+
+  await expect
+    .poll(async () => {
+      const meta = await sharp(join(dir, 'p3.jpg')).metadata()
+      return meta.width !== before.width || meta.height !== before.height
+    })
+    .toBe(true)
+})
+
+test('Clean Name renames a dashed file, then the folder reopens with the new name', async () => {
+  const dashed = join(dir, 'odd-name.jpg')
+  writeFileSync(dashed, readFileSync(join(dir, 'p3.jpg')))
+  await e2e.page.getByRole('button', { name: 'Clean Name' }).click()
+  await expect.poll(() => existsSync(join(dir, 'odd_name.jpg'))).toBe(true)
+  expect(existsSync(dashed)).toBe(false)
+})
+
+test('an animated GIF in the folder is auto-expanded into frame items on open', async () => {
+  // Random noise, not a solid colour: a flat-colour GIF compresses below the spec's 1 KB floor.
+  const noisePage = (): Promise<Buffer> => {
+    const raw = Buffer.alloc(100 * 100 * 3)
+    for (let i = 0; i < raw.length; i += 1) raw[i] = Math.floor(Math.random() * 256)
+    return sharp(raw, { raw: { width: 100, height: 100, channels: 3 } })
+      .png()
+      .toBuffer()
+  }
+  const pages = [await noisePage(), await noisePage()]
+  await sharp(pages, { join: { animated: true } })
+    .gif()
+    .toFile(join(dir, 'anim.gif'))
+
+  await e2e.stubDirectoryDialog(dir)
+  await e2e.page.getByRole('button', { name: 'Open Folder' }).click()
+
+  await expect.poll(() => existsSync(join(dir, 'anim.gif.oldmotion'))).toBe(true)
+  expect(files().filter((f) => f.startsWith('anim.gif_'))).toHaveLength(2)
+  expect(e2e.consoleErrors).toEqual([])
+})

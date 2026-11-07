@@ -13,6 +13,7 @@ import type { Point } from '@shared/core/cropMath'
 import type { Size } from '@shared/domain/geometry'
 import type { Box as RecognitionBox } from '@shared/domain/recognition'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
+import CropDialog from '../../components/CropDialog'
 import ClassButtons from '../../components/RecognitionCanvas/ClassButtons'
 import ReclassDialog from '../../components/RecognitionCanvas/ReclassDialog'
 import RecognitionZoomDialog from '../../components/RecognitionCanvas/RecognitionZoomDialog'
@@ -26,6 +27,7 @@ import {
 import { call } from '../../app/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
+import { measureImage } from '../imageTriage/imageSize'
 import { detectKeyCollisions } from './keyCollisions'
 import {
   activeItem,
@@ -47,10 +49,12 @@ import {
 } from './recognitionSlice'
 import {
   acceptCurrent,
+  cleanRecognitionNames,
   clearActiveBoxes,
   copyAiToManualThenNext,
   copyBoxesToNext,
   copyBoxesToPrev,
+  cropActive,
   ignoreCurrent,
   openRecognitionFolder,
   reloadFromFile,
@@ -78,6 +82,9 @@ export default function RecognitionScreen() {
   const boundsRef = useRef<Size>({ width: 0, height: 0 })
   const [reclassTarget, setReclassTarget] = useState<ReclassTarget | null>(null)
   const [zoomOpen, setZoomOpen] = useState(false)
+  const [cropImage, setCropImage] = useState<{ url: string; width: number; height: number } | null>(
+    null
+  )
 
   const openFolder = async (): Promise<void> => {
     try {
@@ -125,6 +132,17 @@ export default function RecognitionScreen() {
     }
   }
 
+  const zoomItem = activeItem(state.items, state.position, state.activePanel)
+
+  const openCrop = (): void => {
+    if (zoomItem === null) return
+    const url = toMediaUrl(zoomItem.path, { version: zoomItem.version })
+    measureImage(url).then(
+      (size) => setCropImage({ url, ...size }),
+      (error: unknown) => toast.apiError(error, zoomItem.path)
+    )
+  }
+
   useRecognitionKeys(
     {
       next: () => void dispatch(acceptCurrent()),
@@ -139,12 +157,11 @@ export default function RecognitionScreen() {
       copyToPrev: () => void dispatch(copyBoxesToPrev()),
       copyAiToManualThenNext: () => void dispatch(copyAiToManualThenNext()),
       openZoom: () => setZoomOpen(true),
+      openCrop,
       onClassKey: handleClassPick
     },
     state.classes
   )
-
-  const zoomItem = activeItem(state.items, state.position, state.activePanel)
 
   const collisions = detectKeyCollisions(state.classes, BUILTIN_RECOGNITION_KEYS)
   const empty = state.status === 'ready' && state.items.length === 0
@@ -157,6 +174,14 @@ export default function RecognitionScreen() {
         </Typography>
         <Button size="small" variant="outlined" onClick={() => void openFolder()}>
           Open Folder
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={state.root === null}
+          onClick={() => void dispatch(cleanRecognitionNames())}
+        >
+          Clean Name
         </Button>
         <FormControlLabel
           control={
@@ -234,6 +259,21 @@ export default function RecognitionScreen() {
         }}
         onCancel={() => setReclassTarget(null)}
       />
+      {cropImage !== null && (
+        <CropDialog
+          open
+          mode="image"
+          title={zoomItem?.path}
+          image={cropImage}
+          onAccept={(result) => {
+            setCropImage(null)
+            if (result.crop !== null) void dispatch(cropActive(result.crop))
+            // A bright/contrast/rotation-only result has nowhere to go: Recognition's crop tool
+            // (unlike Image Triage's) only ever persists a pixel crop, never preview adjustments.
+          }}
+          onCancel={() => setCropImage(null)}
+        />
+      )}
       {zoomItem !== null && (
         <RecognitionZoomDialog
           open={zoomOpen}

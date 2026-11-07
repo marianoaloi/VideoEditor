@@ -22,6 +22,7 @@ export interface RecognitionKeyActions {
   copyToPrev(): void
   copyAiToManualThenNext(): void
   openZoom(): void
+  openCrop(): void
   onClassKey(classId: number): void
 }
 
@@ -45,7 +46,8 @@ export const BUILTIN_RECOGNITION_KEYS: readonly string[] = [
   'Ctrl+Shift+D',
   'Ctrl+Shift+F',
   'Ctrl+S',
-  'Ctrl+Shift+S'
+  'Ctrl+Shift+S',
+  'Shift+S'
 ]
 
 export function buildRecognitionBindings(
@@ -81,7 +83,8 @@ export function buildRecognitionBindings(
       'Copy the AI boxes to manual, then accept and go to the next image',
       actions.copyAiToManualThenNext
     ),
-    bind('zoom', ['Ctrl+S', 'Ctrl+Shift+S'], 'Open the zoom window', actions.openZoom)
+    bind('zoom', ['Ctrl+S', 'Ctrl+Shift+S'], 'Open the zoom window', actions.openZoom),
+    bind('crop', ['Shift+S'], 'Crop the active image', actions.openCrop)
   ]
   const classBindings: KeyBinding[] = classes
     .filter((entry): entry is ClassEntry & { key: string } => entry.key !== undefined)
