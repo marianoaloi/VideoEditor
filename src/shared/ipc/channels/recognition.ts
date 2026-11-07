@@ -1,12 +1,13 @@
 /**
  * Recognition channels (the YOLO-annotation workspace port): open folder, config discovery,
- * label I/O, accept/ignore/restore, rotate/crop/GIF/clean-names tools.
- * Owner (new feature): ui-recognition. `recognition:predict`/`cancelTask` arrive in a later phase.
+ * label I/O, accept/ignore/restore, rotate/crop/GIF/clean-names tools, batched AI inference.
+ * Owner (new feature): ui-recognition.
  */
 import { defineInvoke, type InvokeMapOf } from '../define'
 import type { ClassConfig } from '../../domain/recognition'
 import {
   AcceptRecognitionImageRequestSchema,
+  CancelRecognitionTaskRequestSchema,
   CleanRecognitionNamesRequestSchema,
   CropRecognitionImageRequestSchema,
   ExpandRecognitionGifRequestSchema,
@@ -16,12 +17,15 @@ import {
   ReadRecognitionLabelsRequestSchema,
   RestoreRecognitionImageRequestSchema,
   RotateRecognitionImageRequestSchema,
+  RunRecognitionPredictRequestSchema,
   type AcceptRecognitionImageResult,
   type Box,
   type CleanRecognitionNamesResult,
   type CropRecognitionImageResult,
   type ExpandRecognitionGifResult,
   type IgnoreRecognitionImageResult,
+  type RecognitionPredictProgress,
+  type RecognitionPredictResult,
   type RecognitionSession,
   type RestoreRecognitionImageResult,
   type RotateRecognitionImageResult
@@ -29,6 +33,7 @@ import {
 
 export {
   AcceptRecognitionImageRequestSchema,
+  CancelRecognitionTaskRequestSchema,
   CleanRecognitionNamesRequestSchema,
   CropRecognitionImageRequestSchema,
   ExpandRecognitionGifRequestSchema,
@@ -37,7 +42,8 @@ export {
   OpenRecognitionFolderRequestSchema,
   ReadRecognitionLabelsRequestSchema,
   RestoreRecognitionImageRequestSchema,
-  RotateRecognitionImageRequestSchema
+  RotateRecognitionImageRequestSchema,
+  RunRecognitionPredictRequestSchema
 }
 
 export const recognitionInvoke = {
@@ -69,9 +75,16 @@ export const recognitionInvoke = {
   ).returns<ExpandRecognitionGifResult>(),
   'recognition:cleanNames': defineInvoke(
     CleanRecognitionNamesRequestSchema
-  ).returns<CleanRecognitionNamesResult>()
+  ).returns<CleanRecognitionNamesResult>(),
+  /** Batches of up to 10 (spec §4.5); progress via `recognition:predictProgress`. */
+  'recognition:predict': defineInvoke(
+    RunRecognitionPredictRequestSchema
+  ).returns<RecognitionPredictResult>(),
+  'recognition:cancelTask': defineInvoke(CancelRecognitionTaskRequestSchema).returns<void>()
 } as const
 
 export type RecognitionInvoke = InvokeMapOf<typeof recognitionInvoke>
 
-export type RecognitionEvents = Record<never, never>
+export interface RecognitionEvents {
+  'recognition:predictProgress': RecognitionPredictProgress
+}

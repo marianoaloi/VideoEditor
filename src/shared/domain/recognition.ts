@@ -8,7 +8,8 @@
  * Convert between the two with `src/shared/core/boxMath.ts`.
  */
 import { z } from 'zod'
-import { AbsPathSchema, IdSchema, NonNegIntSchema } from './common'
+import { AbsPathSchema, IdSchema, NonNegIntSchema, TaskIdSchema } from './common'
+import { IpcErrorSchema } from './errors'
 import { MediaKindSchema } from './media'
 import { RectSchema } from './geometry'
 
@@ -183,3 +184,36 @@ export const CleanRecognitionNamesResultSchema = z.object({
   renamed: z.array(z.object({ from: AbsPathSchema, to: AbsPathSchema }))
 })
 export type CleanRecognitionNamesResult = z.infer<typeof CleanRecognitionNamesResultSchema>
+
+// ---- AI inference (spec §4.5): batches of up to 10, with progress + cancel ------------------
+
+export const RunRecognitionPredictRequestSchema = z.object({
+  sessionId: IdSchema,
+  taskId: TaskIdSchema,
+  /** The exported `.onnx` file (`ClassConfig.onnxModel`); loaded once per path and cached. */
+  modelPath: AbsPathSchema,
+  paths: z.array(AbsPathSchema).min(1).max(10000)
+})
+export type RunRecognitionPredictRequest = z.input<typeof RunRecognitionPredictRequestSchema>
+
+export const RecognitionPredictResultSchema = z.object({
+  taskId: IdSchema,
+  boxesByPath: z.record(z.string(), z.array(BoxSchema)),
+  done: NonNegIntSchema,
+  failed: NonNegIntSchema,
+  cancelled: z.boolean()
+})
+export type RecognitionPredictResult = z.infer<typeof RecognitionPredictResultSchema>
+
+/** Event `recognition:predictProgress`, throttled like `media:mosaicProgress`. */
+export const RecognitionPredictProgressSchema = z.object({
+  taskId: IdSchema,
+  done: NonNegIntSchema,
+  total: NonNegIntSchema,
+  path: AbsPathSchema,
+  error: IpcErrorSchema.optional()
+})
+export type RecognitionPredictProgress = z.infer<typeof RecognitionPredictProgressSchema>
+
+export const CancelRecognitionTaskRequestSchema = z.object({ taskId: TaskIdSchema })
+export type CancelRecognitionTaskRequest = z.input<typeof CancelRecognitionTaskRequestSchema>

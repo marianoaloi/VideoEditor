@@ -5,7 +5,7 @@
     "name": "Mariano Aloi",
     "email": "mariano@aloi.com.br"
   },
-  "version": "1.0.4",
+  "version": "1.0.7",
   "description": "Keyboard-first media triage, cutter and duplicate finder (Electron + React + Redux Toolkit + TypeScript)",
   "private": true,
   "license": "ISC",
@@ -28,6 +28,7 @@
     "dist:win": "npm run build && electron-builder --win"
   },
   "dependencies": {
+    "onnxruntime-node": "^1.31.1",
     "sharp": "^0.35.5"
   },
   "devDependencies": {

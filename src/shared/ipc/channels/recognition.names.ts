@@ -12,7 +12,11 @@ export const RECOGNITION_INVOKE_CHANNELS = channelNames<keyof RecognitionInvoke 
   'recognition:rotate90',
   'recognition:crop',
   'recognition:expandGif',
-  'recognition:cleanNames'
+  'recognition:cleanNames',
+  'recognition:predict',
+  'recognition:cancelTask'
 ])
 
-export const RECOGNITION_EVENT_CHANNELS = channelNames<keyof RecognitionEvents & string>()([])
+export const RECOGNITION_EVENT_CHANNELS = channelNames<keyof RecognitionEvents & string>()([
+  'recognition:predictProgress'
+])

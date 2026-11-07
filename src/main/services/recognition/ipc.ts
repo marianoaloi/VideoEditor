@@ -1,4 +1,7 @@
-/** Recognition IPC: open folder, config discovery, label I/O, accept/ignore/restore, tools. */
+/**
+ * Recognition IPC: open folder, config discovery, label I/O, accept/ignore/restore, tools,
+ * batched AI inference.
+ */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseYoloLabels } from '@shared/core/yoloFormat'
@@ -7,6 +10,8 @@ import { handle } from '../../ipc/handle'
 import { createJournal } from '../fileops/journal'
 import { discoverClassConfig } from './config'
 import { assertPathInRecognitionRoot, createRecognitionDataset } from './dataset'
+import { createRecognitionInferenceTasks } from './inference/batch'
+import { loadOnnxEngine, type InferenceEngine } from './inference/engine'
 import { cleanNames, cropImage, expandGif, rotate90 } from './tools'
 
 export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
@@ -14,6 +19,20 @@ export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
   // does not depend on `fileops` being registered first (see `dataset.ts`'s header comment).
   const journal = createJournal(ctx)
   const dataset = createRecognitionDataset(ctx, journal)
+
+  // One engine per model path, loaded once and reused across predict calls.
+  const engines = new Map<string, Promise<InferenceEngine>>()
+  const engineFor = (modelPath: string): Promise<InferenceEngine> => {
+    let engine = engines.get(modelPath)
+    if (engine === undefined) {
+      engine = loadOnnxEngine(modelPath)
+      engines.set(modelPath, engine)
+    }
+    return engine
+  }
+  const inferenceTasks = createRecognitionInferenceTasks({
+    emit: (progress) => ctx.sendEvent('recognition:predictProgress', progress)
+  })
 
   handle('recognition:openFolder', (req) => dataset.openFolder(req.dir, req.recursive))
   handle('recognition:loadConfig', (req) => discoverClassConfig(req.dir, req.explicitPath))
@@ -54,6 +73,14 @@ export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
     return expandGif(req.path)
   })
   handle('recognition:cleanNames', (req) => cleanNames(dataset.rootOf(req.sessionId)))
+
+  handle('recognition:predict', async (req) => {
+    const root = dataset.rootOf(req.sessionId)
+    for (const imagePath of req.paths) await assertPathInRecognitionRoot(root, imagePath)
+    const engine = await engineFor(req.modelPath)
+    return inferenceTasks.predict(req.taskId, req.paths, engine)
+  })
+  handle('recognition:cancelTask', (req) => inferenceTasks.cancel(req.taskId))
 
   return { dispose: () => dataset.dispose() }
 }
