@@ -22,6 +22,7 @@ import {
 import { call } from '../../app/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
+import { detectKeyCollisions } from './keyCollisions'
 import { activeItemIndex, descriptionLine, visiblePanels } from './logic'
 import RecognitionPanel from './RecognitionPanel'
 import {
@@ -30,15 +31,23 @@ import {
   boxRemoved,
   boxesReclassed,
   classRemoved,
+  hideTagsToggled,
   selectRecognition
 } from './recognitionSlice'
 import {
   acceptCurrent,
+  clearActiveBoxes,
+  copyAiToManualThenNext,
+  copyBoxesToNext,
+  copyBoxesToPrev,
   ignoreCurrent,
   openRecognitionFolder,
-  restorePrevious
+  reloadFromFile,
+  rerunAi,
+  restorePrevious,
+  rotateActive
 } from './recognitionThunks'
-import { useRecognitionKeys } from './useRecognitionKeys'
+import { BUILTIN_RECOGNITION_KEYS, useRecognitionKeys } from './useRecognitionKeys'
 
 interface ReclassTarget {
   index: number
@@ -65,12 +74,6 @@ export default function RecognitionScreen() {
       toast.apiError(error, 'Opening the folder')
     }
   }
-
-  useRecognitionKeys({
-    next: () => void dispatch(acceptCurrent()),
-    prev: () => void dispatch(restorePrevious()),
-    ignore: () => void dispatch(ignoreCurrent())
-  })
 
   const handleActivate = (index: number): void => {
     if (index !== state.activePanel) {
@@ -108,6 +111,25 @@ export default function RecognitionScreen() {
     }
   }
 
+  useRecognitionKeys(
+    {
+      next: () => void dispatch(acceptCurrent()),
+      prev: () => void dispatch(restorePrevious()),
+      ignore: () => void dispatch(ignoreCurrent()),
+      rerunAi: () => void dispatch(rerunAi()),
+      reloadFromFile: () => void dispatch(reloadFromFile()),
+      toggleHideTags: () => dispatch(hideTagsToggled()),
+      clearBoxes: () => void dispatch(clearActiveBoxes()),
+      rotate: () => void dispatch(rotateActive()),
+      copyToNext: () => void dispatch(copyBoxesToNext()),
+      copyToPrev: () => void dispatch(copyBoxesToPrev()),
+      copyAiToManualThenNext: () => void dispatch(copyAiToManualThenNext()),
+      onClassKey: handleClassPick
+    },
+    state.classes
+  )
+
+  const collisions = detectKeyCollisions(state.classes, BUILTIN_RECOGNITION_KEYS)
   const empty = state.status === 'ready' && state.items.length === 0
 
   return (
@@ -120,6 +142,12 @@ export default function RecognitionScreen() {
           Open Folder
         </Button>
       </Box>
+      {collisions.length > 0 && (
+        <Typography color="warning.main" variant="caption">
+          Class key collision with a built-in shortcut:{' '}
+          {collisions.map((c) => `${c.class} [${c.key}]`).join(', ')}
+        </Typography>
+      )}
       <Box sx={{ display: 'flex', gap: 1, flex: 1, minHeight: 0 }}>
         {state.status === 'opening' && <Typography sx={{ p: 2 }}>Scanning...</Typography>}
         {empty && <Typography sx={{ p: 2 }}>No images in this folder.</Typography>}
@@ -130,6 +158,7 @@ export default function RecognitionScreen() {
             index={index}
             active={index === state.activePanel}
             pending={pending}
+            hideTags={state.hideTags}
             onActivate={handleActivate}
             onPress={handlePress}
             onMove={handleMove}

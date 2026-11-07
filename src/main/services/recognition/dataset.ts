@@ -64,6 +64,7 @@ function toRecognitionItem(item: {
   id: string
   path: string
   kind: RecognitionItem['kind']
+  mtimeMs: number
 }): RecognitionItem {
   return {
     id: item.id,
@@ -72,7 +73,8 @@ function toRecognitionItem(item: {
     deleted: false,
     kind: item.kind,
     manualBoxes: null,
-    aiBoxes: null
+    aiBoxes: null,
+    version: Math.round(item.mtimeMs)
   }
 }
 

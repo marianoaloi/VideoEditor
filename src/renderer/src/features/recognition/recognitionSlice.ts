@@ -18,6 +18,9 @@ export interface RecognitionState {
   status: RecognitionStatus
   error: SerializedError | null
   classes: ClassEntry[]
+  onnxModel: string | null
+  /** "Hide tags" (spec §4.3 key `3`): view-only, never written to disk. */
+  hideTags: boolean
 }
 
 const initialState: RecognitionState = {
@@ -29,7 +32,9 @@ const initialState: RecognitionState = {
   activePanel: 0,
   status: 'idle',
   error: null,
-  classes: []
+  classes: [],
+  onnxModel: null,
+  hideTags: false
 }
 
 function manualBoxesOf(item: RecognitionItem): Box[] {
@@ -69,8 +74,31 @@ const recognitionSlice = createSlice({
     positionSet(state, action: PayloadAction<number>) {
       state.position = Math.max(0, Math.min(action.payload, state.items.length))
     },
-    classesLoaded(state, action: PayloadAction<ClassEntry[]>) {
-      state.classes = action.payload
+    configLoaded(
+      state,
+      action: PayloadAction<{ classes: ClassEntry[]; onnxModel: string | null }>
+    ) {
+      state.classes = action.payload.classes
+      state.onnxModel = action.payload.onnxModel
+    },
+    hideTagsToggled(state) {
+      state.hideTags = !state.hideTags
+    },
+    /** Reload from file / clear / copy-to-next/prev all land here (spec §4.3 keys `2`, `4`, Ctrl+D). */
+    manualBoxesSet(state, action: PayloadAction<{ index: number; boxes: Box[] }>) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      item.manualBoxes = action.payload.boxes
+    },
+    /** Re-run AI (spec §4.3 key `1`): clears both sets, then fills both from a fresh prediction. */
+    tagsReplaced(
+      state,
+      action: PayloadAction<{ index: number; manualBoxes: Box[]; aiBoxes: Box[] }>
+    ) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      item.manualBoxes = action.payload.manualBoxes
+      item.aiBoxes = action.payload.aiBoxes
     },
     /** "Add box with class" (spec §4.3): appends a user-drawn box to one item's manual tags. */
     boxAdded(state, action: PayloadAction<{ index: number; box: Box }>) {
@@ -112,7 +140,10 @@ export const {
   activePanelSet,
   itemReplaced,
   positionSet,
-  classesLoaded,
+  configLoaded,
+  hideTagsToggled,
+  manualBoxesSet,
+  tagsReplaced,
   boxAdded,
   boxRemoved,
   classRemoved,

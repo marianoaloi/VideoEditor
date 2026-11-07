@@ -61,7 +61,9 @@ export const RecognitionItemSchema = z.object({
   manualBoxes: z.array(BoxSchema).nullable(),
   aiBoxes: z.array(BoxSchema).nullable(),
   width: NonNegIntSchema.optional(),
-  height: NonNegIntSchema.optional()
+  height: NonNegIntSchema.optional(),
+  /** Bumped by an in-place edit (rotate, crop); `?v=` cache-busts the `media://` image. */
+  version: NonNegIntSchema
 })
 export type RecognitionItem = z.infer<typeof RecognitionItemSchema>
 
@@ -148,7 +150,8 @@ export const RotateRecognitionImageRequestSchema = z.object({
 export type RotateRecognitionImageRequest = z.input<typeof RotateRecognitionImageRequestSchema>
 export const RotateRecognitionImageResultSchema = z.object({
   boxes: z.array(BoxSchema),
-  backupPath: AbsPathSchema
+  backupPath: AbsPathSchema,
+  version: NonNegIntSchema
 })
 export type RotateRecognitionImageResult = z.infer<typeof RotateRecognitionImageResultSchema>
 
@@ -163,7 +166,8 @@ export const CropRecognitionImageResultSchema = z.object({
   boxes: z.array(BoxSchema),
   backupPath: AbsPathSchema,
   width: NonNegIntSchema,
-  height: NonNegIntSchema
+  height: NonNegIntSchema,
+  version: NonNegIntSchema
 })
 export type CropRecognitionImageResult = z.infer<typeof CropRecognitionImageResultSchema>
 

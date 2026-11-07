@@ -14,6 +14,8 @@ export interface RecognitionPanelProps {
   index: number
   active: boolean
   pending: PendingBoxModel
+  /** Spec §4.3 key `3`: view-only, never written to disk. */
+  hideTags: boolean
   onActivate: (index: number, source: Size) => void
   onPress: (index: number, point: Point, source: Size) => void
   onMove: (index: number, point: Point) => void
@@ -22,9 +24,20 @@ export interface RecognitionPanelProps {
 }
 
 export default function RecognitionPanel(props: RecognitionPanelProps) {
-  const { item, index, active, pending, onActivate, onPress, onMove, onRelease, onBoxClick } = props
+  const {
+    item,
+    index,
+    active,
+    pending,
+    hideTags,
+    onActivate,
+    onPress,
+    onMove,
+    onRelease,
+    onBoxClick
+  } = props
   const { ref, size } = useElementSize<HTMLDivElement>()
-  const { image } = useLoadedImage(toMediaUrl(item.path))
+  const { image } = useLoadedImage(toMediaUrl(item.path, { version: item.version }))
   const source: Size = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 }
   const scale = size === null || source.width === 0 ? 1 : fitScale(source, size)
 
@@ -50,7 +63,7 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
           image={image}
           source={source}
           scale={scale}
-          boxes={item.manualBoxes ?? []}
+          boxes={hideTags ? [] : (item.manualBoxes ?? [])}
           deleted={item.deleted}
           pending={active ? pending.rect : null}
           onPress={(point) => {

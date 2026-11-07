@@ -1,7 +1,11 @@
 /**
- * Recognition's navigation keys (spec §5): Next/Prev/Ignore only; the rest of the table
- * (class keys, rerun AI, rotate, crop, zoom, ...) is wired in later phases.
+ * Recognition's key table (spec §5), plus one dynamic binding per configured class.
+ *
+ * Not ported: `Ctrl+Shift+A`/`Ctrl+Shift+Q` ("accept and close"/"...and clone"). Those close the
+ * legacy app's single-image embedded window; this port has no such window to close (every
+ * workspace is a persistent tab), so there is nothing for them to do here.
  */
+import type { ClassEntry } from '@shared/domain/recognition'
 import { useKeymap } from '../../app/keymap/useKeymap'
 import type { KeyBinding } from '../../app/keymap/types'
 
@@ -9,9 +13,42 @@ export interface RecognitionKeyActions {
   next(): void
   prev(): void
   ignore(): void
+  rerunAi(): void
+  reloadFromFile(): void
+  toggleHideTags(): void
+  clearBoxes(): void
+  rotate(): void
+  copyToNext(): void
+  copyToPrev(): void
+  copyAiToManualThenNext(): void
+  onClassKey(classId: number): void
 }
 
-export function buildRecognitionBindings(actions: RecognitionKeyActions): KeyBinding[] {
+/** The fixed (non-class) chords, for `keyCollisions.ts` to check configured class keys against. */
+export const BUILTIN_RECOGNITION_KEYS: readonly string[] = [
+  'ArrowRight',
+  'Space',
+  'F',
+  'ArrowLeft',
+  'ArrowDown',
+  'A',
+  'ArrowUp',
+  'I',
+  'Z',
+  '1',
+  '2',
+  '3',
+  '4',
+  'End',
+  'Ctrl+D',
+  'Ctrl+Shift+D',
+  'Ctrl+Shift+F'
+]
+
+export function buildRecognitionBindings(
+  actions: RecognitionKeyActions,
+  classes: readonly ClassEntry[]
+): KeyBinding[] {
   const bind = (id: string, keys: string[], description: string, run: () => void): KeyBinding => ({
     id: `recognition.${id}`,
     keys,
@@ -19,7 +56,7 @@ export function buildRecognitionBindings(actions: RecognitionKeyActions): KeyBin
     allowRepeat: true,
     run
   })
-  return [
+  const fixed: KeyBinding[] = [
     bind(
       'next',
       ['ArrowRight', 'Space', 'F'],
@@ -27,10 +64,35 @@ export function buildRecognitionBindings(actions: RecognitionKeyActions): KeyBin
       actions.next
     ),
     bind('prev', ['ArrowLeft', 'ArrowDown', 'A'], 'Undo the previous decision', actions.prev),
-    bind('ignore', ['ArrowUp', 'I', 'Z'], 'Ignore the current image', actions.ignore)
+    bind('ignore', ['ArrowUp', 'I', 'Z'], 'Ignore the current image', actions.ignore),
+    bind('rerunAi', ['1'], 'Re-run the AI on the active image', actions.rerunAi),
+    bind('reloadFromFile', ['2'], 'Reload the tags from the label file', actions.reloadFromFile),
+    bind('hideTags', ['3'], 'Hide / show the boxes', actions.toggleHideTags),
+    bind('clearBoxes', ['4'], 'Clear all boxes of the active image', actions.clearBoxes),
+    bind('rotate', ['End'], 'Rotate the active image 90 degrees', actions.rotate),
+    bind('copyNext', ['Ctrl+D'], 'Copy the boxes to the next image', actions.copyToNext),
+    bind('copyPrev', ['Ctrl+Shift+D'], 'Copy the boxes to the previous image', actions.copyToPrev),
+    bind(
+      'copyAiThenNext',
+      ['Ctrl+Shift+F'],
+      'Copy the AI boxes to manual, then accept and go to the next image',
+      actions.copyAiToManualThenNext
+    )
   ]
+  const classBindings: KeyBinding[] = classes
+    .filter((entry): entry is ClassEntry & { key: string } => entry.key !== undefined)
+    .map((entry) => ({
+      id: `recognition.class.${entry.id}`,
+      keys: [entry.key],
+      description: `${entry.class}: add with the pending box, or remove the class`,
+      run: () => actions.onClassKey(entry.id)
+    }))
+  return [...fixed, ...classBindings]
 }
 
-export function useRecognitionKeys(actions: RecognitionKeyActions): void {
-  useKeymap('recognition', buildRecognitionBindings(actions))
+export function useRecognitionKeys(
+  actions: RecognitionKeyActions,
+  classes: readonly ClassEntry[]
+): void {
+  useKeymap('recognition', buildRecognitionBindings(actions, classes))
 }

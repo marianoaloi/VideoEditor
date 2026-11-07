@@ -3,7 +3,7 @@
  * by construction: the box transform (`@shared/core/boxMath`) always runs alongside the pixel
  * transform, so a box can never go stale against the image it describes.
  */
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
 import type {
@@ -76,7 +76,8 @@ export async function rotate90(
     data,
     ctx.newId
   )
-  return { boxes: boxes.map((box) => rotateQuarterTurn(box, 'ccw')), backupPath }
+  const version = Math.round((await stat(filePath)).mtimeMs)
+  return { boxes: boxes.map((box) => rotateQuarterTurn(box, 'ccw')), backupPath, version }
 }
 
 export async function cropImage(
@@ -106,7 +107,8 @@ export async function cropImage(
   const clipped = boxes
     .map((box) => clipToCrop(box, { width: raw.width, height: raw.height }, validated))
     .filter((box): box is Box => box !== null)
-  return { boxes: clipped, backupPath, width: cropped.width, height: cropped.height }
+  const version = Math.round((await stat(filePath)).mtimeMs)
+  return { boxes: clipped, backupPath, width: cropped.width, height: cropped.height, version }
 }
 
 /** Splits an animated GIF into JPEG frames and renames the source to `.oldmotion` (spec §4.8). */

@@ -16,6 +16,7 @@ function item(partial: Partial<RecognitionItem>): RecognitionItem {
     status: 'pending',
     deleted: false,
     kind: 'image',
+    version: 0,
     manualBoxes: null,
     aiBoxes: null,
     ...partial

@@ -70,7 +70,8 @@ function item(id: string, path: string): RecognitionItem {
     deleted: false,
     kind: 'image',
     manualBoxes: [],
-    aiBoxes: null
+    aiBoxes: null,
+    version: 0
   }
 }
 
@@ -86,7 +87,8 @@ const config: ClassConfig = {
   classes: [
     { id: 0, class: 'person', key: 'Q' },
     { id: 1, class: 'car', key: 'W' }
-  ]
+  ],
+  onnxModel: '/models/best.onnx'
 }
 
 const calls: Array<{ channel: string; request: unknown }> = []
@@ -117,6 +119,55 @@ function install(): void {
       const { path } = r as { path: string }
       const name = path.split('/').pop()
       return { ok: true, data: { imagePath: `/in/${name}` } }
+    },
+    'recognition:predict': (r) => {
+      const { paths } = r as { paths: string[] }
+      const box = {
+        id: 'ai-0',
+        classId: 1,
+        cx: 0.5,
+        cy: 0.5,
+        w: 0.2,
+        h: 0.2,
+        confidence: 0.9,
+        source: 'ai' as const
+      }
+      return {
+        ok: true,
+        data: {
+          taskId: 't1',
+          boxesByPath: { [paths[0]]: [box] },
+          done: 1,
+          failed: 0,
+          cancelled: false
+        }
+      }
+    },
+    'recognition:readLabels': () => ({
+      ok: true,
+      data: [
+        {
+          id: 'file-0',
+          classId: 0,
+          cx: 0.4,
+          cy: 0.4,
+          w: 0.1,
+          h: 0.1,
+          confidence: 1,
+          source: 'file' as const
+        }
+      ]
+    }),
+    'recognition:rotate90': (r) => {
+      const { boxes } = r as { boxes: { id: string }[] }
+      return {
+        ok: true,
+        data: {
+          boxes: boxes.map((b) => ({ ...b, cx: 0.9 })),
+          backupPath: '/in/bkp/a.png',
+          version: 123
+        }
+      }
     }
   }
   const bridge: RendererApi = {
@@ -265,5 +316,120 @@ describe('Recognition box editing (spec §4.3)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+  })
+})
+
+describe('Recognition key table (Phase 6)', () => {
+  it('1 re-runs AI: clears both sets, predicts, copies AI boxes into manual', async () => {
+    const store = await mountAndOpen()
+    press('recognition.rerunAi')
+    await waitFor(() => {
+      const first = selectRecognition(store.getState()).items[0]
+      expect(first.aiBoxes).toHaveLength(1)
+      expect(first.manualBoxes).toHaveLength(1)
+    })
+    const first = selectRecognition(store.getState()).items[0]
+    expect(first.manualBoxes?.[0]).toMatchObject({ classId: 1, source: 'ai' })
+    expect(first.manualBoxes).not.toBe(first.aiBoxes) // deep-copied, not shared
+  })
+
+  it('2 reloads the manual boxes from the label sidecar', async () => {
+    const store = await mountAndOpen()
+    press('recognition.reloadFromFile')
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+    })
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0]).toMatchObject({
+      classId: 0,
+      source: 'file'
+    })
+  })
+
+  it('3 toggles hideTags without touching any file', async () => {
+    const store = await mountAndOpen()
+    calls.length = 0
+    press('recognition.hideTags')
+    expect(selectRecognition(store.getState()).hideTags).toBe(true)
+    press('recognition.hideTags')
+    expect(selectRecognition(store.getState()).hideTags).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('4 clears all boxes of the active item', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+
+    press('recognition.clearBoxes')
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+  })
+
+  it('End rotates the active image; the boxes come back from main already rotated', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.rotate')
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).items[0].version).toBe(123)
+    })
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].cx).toBe(0.9)
+  })
+
+  it('Ctrl+D copies the active boxes to the next image', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.copyNext')
+    const state = selectRecognition(store.getState())
+    expect(state.items[1].manualBoxes).toHaveLength(1)
+    expect(state.items[1].manualBoxes?.[0]).toEqual(state.items[0].manualBoxes?.[0])
+    expect(state.items[1].manualBoxes).not.toBe(state.items[0].manualBoxes) // deep-copied (bug 3)
+  })
+
+  it('Ctrl+Shift+F copies AI boxes to manual, then accepts and advances', async () => {
+    const store = await mountAndOpen()
+    press('recognition.rerunAi')
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).items[0].aiBoxes).toHaveLength(1)
+    })
+    press('recognition.copyAiThenNext')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    expect(selectRecognition(store.getState()).items[0]).toMatchObject({ status: 'accepted' })
+  })
+
+  it('pressing a configured class key behaves like clicking its button', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    press('recognition.class.0')
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(0)
+  })
+
+  it('warns when a configured class key collides with a built-in shortcut', async () => {
+    handlers['recognition:loadConfig'] = () => ({
+      ok: true,
+      data: { classes: [{ id: 0, class: 'person', key: 'A' }] }
+    })
+    const user = userEvent.setup()
+    const store = createAppStore()
+    render(
+      <Provider store={store}>
+        <RecognitionScreen />
+      </Provider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
+    expect(await screen.findByText(/Class key collision/)).toBeInTheDocument()
   })
 })

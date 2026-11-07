@@ -1,21 +1,24 @@
-/** Recognition's open/accept/ignore/restore thunks (spec §4.1, §4.4). */
+/** Recognition's open/accept/ignore/restore/tagging thunks (spec §4.1, §4.3, §4.4). */
 import type { AcceptRecognitionImageResult, RecognitionItem } from '@shared/domain/recognition'
+import { cloneBoxes } from '@shared/core/boxMath'
 import { call, toSerializedError } from '../../app/api'
 import { notify } from '../../app/notifications/notify'
 import { createAppAsyncThunk } from '../../app/thunk'
-import { currentItem } from './logic'
+import { activeItem, activeItemIndex, currentItem } from './logic'
 import {
   activePanelSet,
-  classesLoaded,
+  configLoaded,
   folderOpenFailed,
   folderOpened,
   folderOpening,
   itemReplaced,
+  manualBoxesSet,
   positionSet,
+  tagsReplaced,
   selectRecognition
 } from './recognitionSlice'
 
-/** Loads `config.config`'s classes, if one can be found without prompting (spec §3.3). */
+/** Loads `config.config`, if one can be found without prompting (spec §3.3). */
 export const loadRecognitionConfig = createAppAsyncThunk(
   'recognition/loadConfig',
   async (_: void, { getState, dispatch }) => {
@@ -23,7 +26,7 @@ export const loadRecognitionConfig = createAppAsyncThunk(
     if (state.root === null) return
     try {
       const config = await call('recognition:loadConfig', { dir: state.root })
-      dispatch(classesLoaded(config.classes))
+      dispatch(configLoaded({ classes: config.classes, onnxModel: config.onnxModel ?? null }))
     } catch {
       // No config.config next to or above this folder: classes stay empty until one is picked
       // through a file dialog (spec §3.3 rule 4), which a later phase wires up.
@@ -127,6 +130,140 @@ export const restorePrevious = createAppAsyncThunk(
         notify('error', 'Could not undo the last decision', {
           detail: toSerializedError(error).message
         })
+      )
+    }
+  }
+)
+
+/** Re-run AI (spec §4.3 key `1`): clears both tag sets, predicts, copies AI boxes into manual. */
+export const rerunAi = createAppAsyncThunk(
+  'recognition/rerunAi',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const index = activeItemIndex(state.position, state.activePanel)
+    const item = activeItem(state.items, state.position, state.activePanel)
+    if (state.sessionId === null || item === null) return
+    if (state.onnxModel === null) {
+      dispatch(notify('warning', 'No AI model is configured for this folder'))
+      return
+    }
+    try {
+      const result = await call('recognition:predict', {
+        sessionId: state.sessionId,
+        taskId: crypto.randomUUID(),
+        modelPath: state.onnxModel,
+        paths: [item.path]
+      })
+      const predicted = result.boxesByPath[item.path] ?? []
+      dispatch(tagsReplaced({ index, manualBoxes: cloneBoxes(predicted), aiBoxes: predicted }))
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not run the AI model', { detail: toSerializedError(error).message })
+      )
+    }
+  }
+)
+
+/** Reload from file (spec §4.3 key `2`): re-reads the label sidecar over the manual boxes. */
+export const reloadFromFile = createAppAsyncThunk(
+  'recognition/reloadFromFile',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const index = activeItemIndex(state.position, state.activePanel)
+    const item = activeItem(state.items, state.position, state.activePanel)
+    if (state.sessionId === null || item === null) return
+    try {
+      const boxes = await call('recognition:readLabels', {
+        sessionId: state.sessionId,
+        path: item.path,
+        classCount: state.classes.length
+      })
+      dispatch(manualBoxesSet({ index, boxes: boxes ?? [] }))
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not reload the label file', {
+          detail: toSerializedError(error).message
+        })
+      )
+    }
+  }
+)
+
+/** Copy the active image's boxes to its neighbour (spec §4.3 Ctrl+D / Ctrl+Shift+D), deep-copied. */
+export const copyBoxesToNext = createAppAsyncThunk(
+  'recognition/copyBoxesToNext',
+  (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const fromIndex = activeItemIndex(state.position, state.activePanel)
+    const from = state.items[fromIndex]
+    if (from === undefined || state.items[fromIndex + 1] === undefined) return
+    dispatch(manualBoxesSet({ index: fromIndex + 1, boxes: cloneBoxes(from.manualBoxes ?? []) }))
+  }
+)
+
+export const copyBoxesToPrev = createAppAsyncThunk(
+  'recognition/copyBoxesToPrev',
+  (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const fromIndex = activeItemIndex(state.position, state.activePanel)
+    const from = state.items[fromIndex]
+    if (from === undefined || state.items[fromIndex - 1] === undefined) return
+    dispatch(manualBoxesSet({ index: fromIndex - 1, boxes: cloneBoxes(from.manualBoxes ?? []) }))
+  }
+)
+
+/** Clear all boxes of the active image (spec §4.3 key `4`). */
+export const clearActiveBoxes = createAppAsyncThunk(
+  'recognition/clearActiveBoxes',
+  (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    dispatch(
+      manualBoxesSet({ index: activeItemIndex(state.position, state.activePanel), boxes: [] })
+    )
+  }
+)
+
+/** Copy the AI boxes to manual, then accept and advance (spec §4.3 Ctrl+Shift+F). Acts on
+ * `position`, like Next, not the active panel: it is a navigation action with a tagging side effect. */
+export const copyAiToManualThenNext = createAppAsyncThunk(
+  'recognition/copyAiToManualThenNext',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const item = currentItem(state.items, state.position)
+    if (item === null) return
+    dispatch(
+      itemReplaced({
+        index: state.position,
+        item: { ...item, manualBoxes: cloneBoxes(item.aiBoxes ?? []) }
+      })
+    )
+    await dispatch(acceptCurrent())
+  }
+)
+
+/** Rotate 90 degrees (spec §4.3/§4.8 key `End`); the response's boxes are already rotated. */
+export const rotateActive = createAppAsyncThunk(
+  'recognition/rotateActive',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const index = activeItemIndex(state.position, state.activePanel)
+    const item = activeItem(state.items, state.position, state.activePanel)
+    if (state.sessionId === null || item === null) return
+    try {
+      const result = await call('recognition:rotate90', {
+        sessionId: state.sessionId,
+        path: item.path,
+        boxes: item.manualBoxes ?? []
+      })
+      dispatch(
+        itemReplaced({
+          index,
+          item: { ...item, manualBoxes: result.boxes, aiBoxes: null, version: result.version }
+        })
+      )
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not rotate the image', { detail: toSerializedError(error).message })
       )
     }
   }

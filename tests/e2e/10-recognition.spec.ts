@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { launchApp, type E2eApp } from './support/launch'
 import { makeImage, makeTempDir, removeDir } from './support/media'
 
@@ -88,4 +89,18 @@ test('drawing a box and picking a class, then Next, writes it to the real label 
   const labelText = readFileSync(join(dir, 'labels', 'p2.txt'), 'utf8').trim()
   expect(labelText.split('\n')).toHaveLength(1)
   expect(labelText.startsWith('0 ')).toBe(true) // classId 0 = person
+})
+
+test('End rotates the real file 90 degrees and bumps its cache-busting version', async () => {
+  const before = await sharp(join(dir, 'p3.jpg')).metadata()
+  expect([before.width, before.height]).toEqual([640, 480])
+
+  await e2e.page.keyboard.press('End')
+  await expect
+    .poll(async () => {
+      const meta = await sharp(join(dir, 'p3.jpg')).metadata()
+      return [meta.width, meta.height]
+    })
+    .toEqual([480, 640])
+  expect(files('bkp')).toEqual(['p3.jpg']) // the pre-rotate original, backed up
 })
