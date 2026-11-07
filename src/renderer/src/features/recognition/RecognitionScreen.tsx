@@ -34,6 +34,7 @@ import {
   activeItemIndex,
   autoReviewStatusColor,
   autoReviewStatusLabel,
+  classNameById,
   descriptionLine,
   visiblePanels
 } from './logic'
@@ -165,6 +166,7 @@ export default function RecognitionScreen() {
 
   const collisions = detectKeyCollisions(state.classes, BUILTIN_RECOGNITION_KEYS)
   const empty = state.status === 'ready' && state.items.length === 0
+  const namesById = classNameById(state.classes)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
@@ -219,6 +221,7 @@ export default function RecognitionScreen() {
             active={index === state.activePanel}
             pending={pending}
             hideTags={state.hideTags}
+            classNameById={namesById}
             onActivate={handleActivate}
             onPress={handlePress}
             onMove={handleMove}

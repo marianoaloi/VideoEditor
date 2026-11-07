@@ -5,6 +5,7 @@ import {
   activeItemIndex,
   autoReviewStatusColor,
   autoReviewStatusLabel,
+  classNameById,
   currentItem,
   descriptionLine,
   panelCount,
@@ -99,5 +100,19 @@ describe('autoReviewStatusLabel / autoReviewStatusColor (spec §4.7)', () => {
   it('gives a distinct colour per kind', () => {
     const colors = (['empty', 'count', 'class', 'geometry'] as const).map(autoReviewStatusColor)
     expect(new Set(colors).size).toBe(4)
+  })
+})
+
+describe('classNameById', () => {
+  it('maps each class id to its name', () => {
+    const classes = [
+      { id: 0, class: 'person', key: 'Q' },
+      { id: 1, class: 'car' }
+    ]
+    expect(classNameById(classes)).toEqual({ 0: 'person', 1: 'car' })
+  })
+
+  it('is empty for no classes', () => {
+    expect(classNameById([])).toEqual({})
   })
 })

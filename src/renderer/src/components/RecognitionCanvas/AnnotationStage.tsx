@@ -5,7 +5,7 @@
  * `CropDialog/CropStage.tsx`.
  */
 import { useRef, type PointerEvent } from 'react'
-import { Image as KonvaImage, Layer, Rect, Stage } from 'react-konva'
+import { Group, Image as KonvaImage, Label, Layer, Rect, Tag, Text, Stage } from 'react-konva'
 import { boxToPixelBounds } from '@shared/core/boxMath'
 import type { FloatRect, Point } from '@shared/core/cropMath'
 import type { Box } from '@shared/domain/recognition'
@@ -18,6 +18,8 @@ export interface AnnotationStageProps {
   /** View pixels per image pixel. */
   scale: number
   boxes: readonly Box[]
+  /** `classId -> class name` (spec §3.3's configured classes), for each box's label. */
+  classNameById: Readonly<Record<number, string>>
   deleted: boolean
   /** The box being drawn, in image pixels; `null` when nothing is pending. */
   pending: FloatRect | null
@@ -44,8 +46,19 @@ function boxToView(box: Box, source: Size, scale: number): FloatRect {
 }
 
 export default function AnnotationStage(props: AnnotationStageProps) {
-  const { image, source, scale, boxes, deleted, pending, onPress, onMove, onRelease, onBoxClick } =
-    props
+  const {
+    image,
+    source,
+    scale,
+    boxes,
+    classNameById,
+    deleted,
+    pending,
+    onPress,
+    onMove,
+    onRelease,
+    onBoxClick
+  } = props
   const wrapper = useRef<HTMLDivElement>(null)
   const view: Size = {
     width: Math.max(1, Math.round(source.width * scale)),
@@ -91,17 +104,28 @@ export default function AnnotationStage(props: AnnotationStageProps) {
         <Layer listening={onBoxClick !== undefined}>
           {boxes.map((box) => {
             const r = boxToView(box, source, scale)
+            const color = COLOR_BY_SOURCE[box.source]
+            const name = classNameById[box.classId] ?? `#${box.classId}`
             return (
-              <Rect
-                key={box.id}
-                x={r.x}
-                y={r.y}
-                width={r.w}
-                height={r.h}
-                stroke={COLOR_BY_SOURCE[box.source]}
-                strokeWidth={2}
-                onClick={onBoxClick === undefined ? undefined : () => onBoxClick(box)}
-              />
+              <Group key={box.id}>
+                <Rect
+                  x={r.x}
+                  y={r.y}
+                  width={r.w}
+                  height={r.h}
+                  stroke={color}
+                  strokeWidth={2}
+                  onClick={onBoxClick === undefined ? undefined : () => onBoxClick(box)}
+                />
+                <Label
+                  x={r.x}
+                  y={r.y - 16}
+                  onClick={onBoxClick === undefined ? undefined : () => onBoxClick(box)}
+                >
+                  <Tag fill={color} />
+                  <Text text={name} fontSize={12} padding={2} fill="#000000" />
+                </Label>
+              </Group>
             )
           })}
           {pending !== null && (

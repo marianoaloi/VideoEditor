@@ -16,6 +16,8 @@ export interface RecognitionPanelProps {
   pending: PendingBoxModel
   /** Spec §4.3 key `3`: view-only, never written to disk. */
   hideTags: boolean
+  /** `classId -> class name`, for the label drawn on each box. */
+  classNameById: Readonly<Record<number, string>>
   onActivate: (index: number, source: Size) => void
   onPress: (index: number, point: Point, source: Size) => void
   onMove: (index: number, point: Point) => void
@@ -30,6 +32,7 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
     active,
     pending,
     hideTags,
+    classNameById,
     onActivate,
     onPress,
     onMove,
@@ -64,6 +67,7 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
           source={source}
           scale={scale}
           boxes={hideTags ? [] : (item.manualBoxes ?? [])}
+          classNameById={classNameById}
           deleted={item.deleted}
           pending={active ? pending.rect : null}
           onPress={(point) => {

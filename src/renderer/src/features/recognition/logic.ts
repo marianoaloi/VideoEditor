@@ -6,7 +6,7 @@
  * tagging used different, inconsistent panels) by never letting navigation follow the active
  * panel: the first visible panel is always "the current image", full stop.
  */
-import type { RecognitionItem, TagDiffKind } from '@shared/domain/recognition'
+import type { ClassEntry, RecognitionItem, TagDiffKind } from '@shared/domain/recognition'
 
 /** 1 panel for a single-file/single-item session; 4 otherwise (spec §4.2). */
 export function panelCount(itemCount: number): 1 | 4 {
@@ -38,6 +38,13 @@ export function activeItem(
   activePanel: number
 ): RecognitionItem | null {
   return items[activeItemIndex(position, activePanel)] ?? null
+}
+
+/** `classId -> class name`, for labelling a box on the canvas (spec §3.3's configured classes). */
+export function classNameById(classes: readonly ClassEntry[]): Record<number, string> {
+  const map: Record<number, string> = {}
+  for (const entry of classes) map[entry.id] = entry.class
+  return map
 }
 
 /** `<path> <pos>/<total> [DELETED]` (spec §4.2's description label). */
