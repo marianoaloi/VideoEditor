@@ -34,7 +34,7 @@ beforeEach(() => setBridge(offlineBridge))
 afterEach(() => setBridge(null))
 
 describe('App shell', () => {
-  it('lists the six workspaces in the navigation', () => {
+  it('lists the seven workspaces in the navigation', () => {
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Workspaces' })
     const labels = within(nav)
@@ -46,6 +46,7 @@ describe('App shell', () => {
       'Cutter',
       'Jobs',
       'Duplicates',
+      'Recognition',
       'Settings'
     ])
   })

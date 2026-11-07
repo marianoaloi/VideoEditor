@@ -1,4 +1,11 @@
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent, type ReactElement } from 'react'
+import {
+  lazy,
+  Suspense,
+  type ComponentType,
+  type LazyExoticComponent,
+  type ReactElement
+} from 'react'
+import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import ContentCutIcon from '@mui/icons-material/ContentCut'
 import FileCopyIcon from '@mui/icons-material/FileCopy'
 import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary'
@@ -55,6 +62,12 @@ const WORKSPACES: readonly Workspace[] = [
     label: 'Duplicates',
     icon: <FileCopyIcon />,
     Screen: lazy(() => import('@renderer/features/duplicates/DuplicatesScreen'))
+  },
+  {
+    id: 'recognition',
+    label: 'Recognition',
+    icon: <CenterFocusStrongIcon />,
+    Screen: lazy(() => import('@renderer/features/recognition/RecognitionScreen'))
   },
   {
     id: 'settings',

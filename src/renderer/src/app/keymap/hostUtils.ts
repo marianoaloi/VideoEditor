@@ -6,6 +6,7 @@ export const WORKSPACE_LABELS: Readonly<Record<WorkspaceId, string>> = {
   cutter: 'Cutter',
   jobs: 'Jobs',
   duplicates: 'Duplicates',
+  recognition: 'Recognition',
   settings: 'Settings'
 }
 

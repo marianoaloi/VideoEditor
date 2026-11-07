@@ -9,13 +9,21 @@ test.afterAll(async () => {
   await e2e?.close()
 })
 
-const WORKSPACES = ['Video Triage', 'Image Triage', 'Cutter', 'Jobs', 'Duplicates', 'Settings']
+const WORKSPACES = [
+  'Video Triage',
+  'Image Triage',
+  'Cutter',
+  'Jobs',
+  'Duplicates',
+  'Recognition',
+  'Settings'
+]
 
-test('SPEC 6.10 app starts: title, six workspaces, no console errors', async () => {
+test('SPEC 6.10 app starts: title, seven workspaces, no console errors', async () => {
   await expect(e2e.page).toHaveTitle(/VideoEditor/i)
   const nav = e2e.page.getByRole('navigation', { name: 'Workspaces' })
   for (const label of WORKSPACES) await expect(nav.getByText(label, { exact: true })).toBeVisible()
-  await expect(nav.getByRole('button')).toHaveCount(6)
+  await expect(nav.getByRole('button')).toHaveCount(7)
   expect(e2e.consoleErrors).toEqual([])
 })
 
