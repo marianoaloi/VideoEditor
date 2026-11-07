@@ -1,6 +1,6 @@
 /** Recognition workspace: open a real folder, Next/Ignore/Prev move real files on disk. */
 import { expect, test } from '@playwright/test'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchApp, type E2eApp } from './support/launch'
 import { makeImage, makeTempDir, removeDir } from './support/media'
@@ -16,6 +16,10 @@ test.beforeAll(async () => {
   makeImage(join(dir, 'p1.png'), 'a', 640, 480)
   makeImage(join(dir, 'p2.png'), 'b', 640, 480)
   makeImage(join(dir, 'p3.jpg'), 'c', 640, 480)
+  writeFileSync(
+    join(dir, 'config.config'),
+    JSON.stringify({ classes: [{ id: 0, class: 'person', key: 'Q' }] })
+  )
 })
 test.afterAll(async () => {
   await e2e?.close()
@@ -31,13 +35,18 @@ test('open folder through the UI; images load over media://', async () => {
   await e2e.page.getByRole('button', { name: 'Open Folder' }).click()
   await expect(label()).toContainText('p1.png')
   await expect.poll(() => e2e.page.getByTestId('recognition-panel').count()).toBe(3)
+  // Boxes are drawn with Konva on a <canvas>, not a plain <img>: check the stage mounted and
+  // sized itself to a real decoded image (reading pixels back is blocked: the media:// image
+  // taints the canvas as cross-origin, which only happens once something was actually drawn).
+  await expect.poll(() => e2e.page.getByTestId('annotation-stage').count()).toBeGreaterThan(0)
   await expect
     .poll(() =>
-      e2e.page.evaluate(
-        () => [...document.images].filter((i) => i.complete && i.naturalWidth > 0).length
-      )
+      e2e.page.evaluate(() => {
+        const canvas = document.querySelector('canvas')
+        return canvas !== null && canvas.width > 0 && canvas.height > 0
+      })
     )
-    .toBeGreaterThan(0)
+    .toBe(true)
 })
 
 test('Next accepts p1.png into images/+labels/, converting it to JPEG', async () => {
@@ -60,4 +69,23 @@ test('Prev undoes the ignore and moves p2.png back to the root', async () => {
   await expect(label()).toContainText('p2.png')
   expect(files('ignore')).toEqual([])
   expect(existsSync(join(dir, 'p2.png'))).toBe(true)
+})
+
+test('drawing a box and picking a class, then Next, writes it to the real label file', async () => {
+  await expect(e2e.page.getByRole('button', { name: 'person [Q]' })).toBeVisible()
+  const stage = e2e.page.getByTestId('annotation-stage').first()
+  const box = await stage.boundingBox()
+  if (box === null) throw new Error('annotation-stage has no bounding box')
+
+  await e2e.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2)
+  await e2e.page.mouse.down()
+  await e2e.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 5 })
+  await e2e.page.mouse.up()
+  await e2e.page.getByRole('button', { name: 'person [Q]' }).click()
+
+  await e2e.page.keyboard.press('ArrowRight') // Next: accept p2.png with the drawn box
+  await expect(label()).toContainText('p3.jpg')
+  const labelText = readFileSync(join(dir, 'labels', 'p2.txt'), 'utf8').trim()
+  expect(labelText.split('\n')).toHaveLength(1)
+  expect(labelText.startsWith('0 ')).toBe(true) // classId 0 = person
 })

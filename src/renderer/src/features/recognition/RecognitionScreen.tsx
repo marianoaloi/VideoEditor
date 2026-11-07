@@ -1,13 +1,37 @@
-/** Recognition workspace (spec §4.1-§4.4): a 1/4-panel image strip with accept/ignore/restore. */
+/**
+ * Recognition workspace (spec §4.1-§4.4): a 1/4-panel image strip with accept/ignore/restore
+ * navigation and manual box annotation (draw, class, re-class, delete).
+ */
+import { useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { toMediaUrl } from '@shared/ipc/mediaUrl'
+import { pixelBoundsToBox } from '@shared/core/boxMath'
+import type { Point } from '@shared/core/cropMath'
+import type { Size } from '@shared/domain/geometry'
+import type { Box as RecognitionBox } from '@shared/domain/recognition'
+import ClassButtons from '../../components/RecognitionCanvas/ClassButtons'
+import ReclassDialog from '../../components/RecognitionCanvas/ReclassDialog'
+import {
+  EMPTY_PENDING_BOX,
+  movePendingBox,
+  pressPendingBox,
+  releasePendingBox,
+  type PendingBoxModel
+} from '../../components/RecognitionCanvas/boxSelection'
 import { call } from '../../app/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
-import { descriptionLine, visiblePanels } from './logic'
-import { activePanelSet, selectRecognition } from './recognitionSlice'
+import { activeItemIndex, descriptionLine, visiblePanels } from './logic'
+import RecognitionPanel from './RecognitionPanel'
+import {
+  activePanelSet,
+  boxAdded,
+  boxRemoved,
+  boxesReclassed,
+  classRemoved,
+  selectRecognition
+} from './recognitionSlice'
 import {
   acceptCurrent,
   ignoreCurrent,
@@ -16,12 +40,21 @@ import {
 } from './recognitionThunks'
 import { useRecognitionKeys } from './useRecognitionKeys'
 
+interface ReclassTarget {
+  index: number
+  boxId: string
+}
+
 export default function RecognitionScreen() {
   const dispatch = useAppDispatch()
   const toast = useNotify()
   const state = useAppSelector(selectRecognition)
   const panels = visiblePanels(state.items, state.position)
   const description = descriptionLine(state.items, state.position)
+
+  const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
+  const boundsRef = useRef<Size>({ width: 0, height: 0 })
+  const [reclassTarget, setReclassTarget] = useState<ReclassTarget | null>(null)
 
   const openFolder = async (): Promise<void> => {
     try {
@@ -39,6 +72,42 @@ export default function RecognitionScreen() {
     ignore: () => void dispatch(ignoreCurrent())
   })
 
+  const handleActivate = (index: number): void => {
+    if (index !== state.activePanel) {
+      dispatch(activePanelSet(index))
+      setPending(EMPTY_PENDING_BOX)
+    }
+  }
+  const handlePress = (_index: number, point: Point, source: Size): void => {
+    boundsRef.current = source
+    setPending(pressPendingBox(point, source))
+  }
+  const handleMove = (_index: number, point: Point): void => {
+    setPending((prev) => movePendingBox(prev, point, boundsRef.current))
+  }
+  const handleRelease = (_index: number): void => {
+    setPending((prev) => releasePendingBox(prev))
+  }
+  const handleBoxClick = (index: number, box: RecognitionBox): void => {
+    setReclassTarget({ index, boxId: box.id })
+  }
+
+  const handleClassPick = (classId: number): void => {
+    const index = activeItemIndex(state.position, state.activePanel)
+    if (pending.rect !== null) {
+      const rect = pending.rect
+      const box = pixelBoundsToBox(
+        { x1: rect.x, y1: rect.y, x2: rect.x + rect.w, y2: rect.y + rect.h },
+        boundsRef.current,
+        { id: crypto.randomUUID(), classId, confidence: 1, source: 'user' }
+      )
+      dispatch(boxAdded({ index, box }))
+      setPending(EMPTY_PENDING_BOX)
+    } else {
+      dispatch(classRemoved({ index, classId }))
+    }
+  }
+
   const empty = state.status === 'ready' && state.items.length === 0
 
   return (
@@ -55,29 +124,21 @@ export default function RecognitionScreen() {
         {state.status === 'opening' && <Typography sx={{ p: 2 }}>Scanning...</Typography>}
         {empty && <Typography sx={{ p: 2 }}>No images in this folder.</Typography>}
         {panels.map((item, index) => (
-          <Box
+          <RecognitionPanel
             key={item.id}
-            data-testid="recognition-panel"
-            onClick={() => dispatch(activePanelSet(index))}
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              bgcolor: 'common.black',
-              border: 2,
-              borderColor: index === state.activePanel ? 'primary.main' : 'transparent',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <img
-              src={toMediaUrl(item.path)}
-              alt={item.path}
-              style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-            />
-          </Box>
+            item={item}
+            index={index}
+            active={index === state.activePanel}
+            pending={pending}
+            onActivate={handleActivate}
+            onPress={handlePress}
+            onMove={handleMove}
+            onRelease={handleRelease}
+            onBoxClick={handleBoxClick}
+          />
         ))}
       </Box>
+      <ClassButtons classes={state.classes} onPick={handleClassPick} />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <Button size="small" onClick={() => void dispatch(ignoreCurrent())}>
           Ignore (↑)
@@ -92,6 +153,23 @@ export default function RecognitionScreen() {
           {description}
         </Typography>
       </Box>
+      <ReclassDialog
+        open={reclassTarget !== null}
+        classes={state.classes}
+        onPick={(classId) => {
+          if (reclassTarget === null) return
+          dispatch(
+            boxesReclassed({ index: reclassTarget.index, boxIds: [reclassTarget.boxId], classId })
+          )
+          setReclassTarget(null)
+        }}
+        onDelete={() => {
+          if (reclassTarget === null) return
+          dispatch(boxRemoved({ index: reclassTarget.index, boxId: reclassTarget.boxId }))
+          setReclassTarget(null)
+        }}
+        onCancel={() => setReclassTarget(null)}
+      />
     </Box>
   )
 }

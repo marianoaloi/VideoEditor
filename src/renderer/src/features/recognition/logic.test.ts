@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { RecognitionItem } from '@shared/domain/recognition'
-import { currentItem, descriptionLine, panelCount, visiblePanels } from './logic'
+import {
+  activeItem,
+  activeItemIndex,
+  currentItem,
+  descriptionLine,
+  panelCount,
+  visiblePanels
+} from './logic'
 
 function item(partial: Partial<RecognitionItem>): RecognitionItem {
   return {
@@ -36,6 +43,21 @@ describe('visiblePanels / currentItem', () => {
     expect(currentItem(items, 0)?.id).toBe('a')
     expect(currentItem(items, 1)?.id).toBe('b')
     expect(currentItem(items, 3)).toBeNull()
+  })
+})
+
+describe('activeItemIndex / activeItem (spec §4.3 tagging target)', () => {
+  const items = [item({ id: 'a' }), item({ id: 'b' }), item({ id: 'c' })]
+
+  it('is position + activePanel, unlike navigation which ignores activePanel', () => {
+    expect(activeItemIndex(0, 0)).toBe(0)
+    expect(activeItemIndex(0, 2)).toBe(2)
+    expect(activeItemIndex(1, 1)).toBe(2)
+  })
+
+  it('activeItem resolves that index, or null past the end', () => {
+    expect(activeItem(items, 0, 2)?.id).toBe('c')
+    expect(activeItem(items, 0, 5)).toBeNull()
   })
 })
 

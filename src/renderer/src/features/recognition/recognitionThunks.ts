@@ -6,6 +6,7 @@ import { createAppAsyncThunk } from '../../app/thunk'
 import { currentItem } from './logic'
 import {
   activePanelSet,
+  classesLoaded,
   folderOpenFailed,
   folderOpened,
   folderOpening,
@@ -14,6 +15,22 @@ import {
   selectRecognition
 } from './recognitionSlice'
 
+/** Loads `config.config`'s classes, if one can be found without prompting (spec §3.3). */
+export const loadRecognitionConfig = createAppAsyncThunk(
+  'recognition/loadConfig',
+  async (_: void, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    if (state.root === null) return
+    try {
+      const config = await call('recognition:loadConfig', { dir: state.root })
+      dispatch(classesLoaded(config.classes))
+    } catch {
+      // No config.config next to or above this folder: classes stay empty until one is picked
+      // through a file dialog (spec §3.3 rule 4), which a later phase wires up.
+    }
+  }
+)
+
 export const openRecognitionFolder = createAppAsyncThunk(
   'recognition/openFolder',
   async (arg: { dir: string; recursive: boolean }, { dispatch, rejectWithValue }) => {
@@ -21,6 +38,7 @@ export const openRecognitionFolder = createAppAsyncThunk(
     try {
       const session = await call('recognition:openFolder', arg)
       dispatch(folderOpened(session))
+      void dispatch(loadRecognitionConfig())
       return
     } catch (error: unknown) {
       const serialized = toSerializedError(error)

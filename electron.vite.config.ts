@@ -10,7 +10,7 @@ import pkg from './package.json'
  * Everything else is bundled by Vite, wherever it sits in package.json. That is what lets
  * ESM-only packages (file-type, ...) load in the CommonJS main bundle.
  */
-const NATIVE_EXTERNALS = ['sharp']
+const NATIVE_EXTERNALS = ['sharp', 'onnxruntime-node']
 
 const bundledDependencies = Object.keys(pkg.dependencies).filter(
   (name) => !NATIVE_EXTERNALS.includes(name)

@@ -1,6 +1,6 @@
-/** Recognition state (spec §4.1, §4.2): the opened folder, its items, position and active panel. */
+/** Recognition state (spec §4.1-§4.3): the opened folder, its items, position and boxes. */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { RecognitionItem } from '@shared/domain/recognition'
+import type { Box, ClassEntry, RecognitionItem } from '@shared/domain/recognition'
 import type { SerializedError } from '../../app/api'
 import type { RootState } from '../../app/store'
 
@@ -13,10 +13,11 @@ export interface RecognitionState {
   items: RecognitionItem[]
   /** The index accept/ignore/restore act on; see `logic.ts`'s header comment. */
   position: number
-  /** Which visible panel is focused for per-image tagging (wired in a later phase). */
+  /** Which visible panel is focused for per-image tagging. */
   activePanel: number
   status: RecognitionStatus
   error: SerializedError | null
+  classes: ClassEntry[]
 }
 
 const initialState: RecognitionState = {
@@ -27,7 +28,12 @@ const initialState: RecognitionState = {
   position: 0,
   activePanel: 0,
   status: 'idle',
-  error: null
+  error: null,
+  classes: []
+}
+
+function manualBoxesOf(item: RecognitionItem): Box[] {
+  return item.manualBoxes ?? []
 }
 
 const recognitionSlice = createSlice({
@@ -62,6 +68,39 @@ const recognitionSlice = createSlice({
     },
     positionSet(state, action: PayloadAction<number>) {
       state.position = Math.max(0, Math.min(action.payload, state.items.length))
+    },
+    classesLoaded(state, action: PayloadAction<ClassEntry[]>) {
+      state.classes = action.payload
+    },
+    /** "Add box with class" (spec §4.3): appends a user-drawn box to one item's manual tags. */
+    boxAdded(state, action: PayloadAction<{ index: number; box: Box }>) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      item.manualBoxes = [...manualBoxesOf(item), action.payload.box]
+    },
+    /** "Delete one box" (spec §4.3). */
+    boxRemoved(state, action: PayloadAction<{ index: number; boxId: string }>) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      item.manualBoxes = manualBoxesOf(item).filter((box) => box.id !== action.payload.boxId)
+    },
+    /** A class button with no pending rect removes every box of that class (spec §4.3). */
+    classRemoved(state, action: PayloadAction<{ index: number; classId: number }>) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      item.manualBoxes = manualBoxesOf(item).filter((box) => box.classId !== action.payload.classId)
+    },
+    /** "Re-class box group" (spec §4.3), scoped to the single box the dialog was opened for. */
+    boxesReclassed(
+      state,
+      action: PayloadAction<{ index: number; boxIds: readonly string[]; classId: number }>
+    ) {
+      const item = state.items[action.payload.index]
+      if (item === undefined) return
+      const ids = new Set(action.payload.boxIds)
+      item.manualBoxes = manualBoxesOf(item).map((box) =>
+        ids.has(box.id) ? { ...box, classId: action.payload.classId } : box
+      )
     }
   }
 })
@@ -72,7 +111,12 @@ export const {
   folderOpenFailed,
   activePanelSet,
   itemReplaced,
-  positionSet
+  positionSet,
+  classesLoaded,
+  boxAdded,
+  boxRemoved,
+  classRemoved,
+  boxesReclassed
 } = recognitionSlice.actions
 
 export const selectRecognition = (state: RootState): RecognitionState => state.recognition

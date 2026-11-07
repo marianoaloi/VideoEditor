@@ -1,10 +1,10 @@
 /**
- * Pure Recognition viewer logic (spec §4.2, §4.4).
+ * Pure Recognition viewer logic (spec §4.2-§4.4).
  *
- * `position` is the single item index that accept/ignore/restore act on; `activePanel` (a later
- * phase) only affects per-image tagging. This resolves spec §7 bug 2 (navigation and tagging used
- * different, inconsistent panels) by never letting navigation follow the active panel: the first
- * visible panel is always "the current image", full stop.
+ * `position` is the single item index that accept/ignore/restore act on; `activePanel` only
+ * affects per-image tagging (`activeItemIndex`). This resolves spec §7 bug 2 (navigation and
+ * tagging used different, inconsistent panels) by never letting navigation follow the active
+ * panel: the first visible panel is always "the current image", full stop.
  */
 import type { RecognitionItem } from '@shared/domain/recognition'
 
@@ -25,6 +25,19 @@ export function currentItem(
   position: number
 ): RecognitionItem | null {
   return items[position] ?? null
+}
+
+/** The item per-image tagging (drawing, class buttons, reclass) applies to. */
+export function activeItemIndex(position: number, activePanel: number): number {
+  return position + activePanel
+}
+
+export function activeItem(
+  items: readonly RecognitionItem[],
+  position: number,
+  activePanel: number
+): RecognitionItem | null {
+  return items[activeItemIndex(position, activePanel)] ?? null
 }
 
 /** `<path> <pos>/<total> [DELETED]` (spec §4.2's description label). */

@@ -1,9 +1,14 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcResult } from '@shared/domain/errors'
-import type { RecognitionItem, RecognitionSession } from '@shared/domain/recognition'
+import type {
+  Box,
+  ClassConfig,
+  RecognitionItem,
+  RecognitionSession
+} from '@shared/domain/recognition'
 import type { InvokeChannel, RendererApi } from '@shared/ipc/contract'
 import { setBridge } from '../../app/api'
 import { allHandlers, clearHandlers } from '../../app/keymap/registry'
@@ -12,6 +17,50 @@ import RecognitionScreen from './RecognitionScreen'
 import { selectRecognition } from './recognitionSlice'
 
 type Handler = (request: unknown) => IpcResult<unknown> | Promise<IpcResult<unknown>>
+
+interface PanelStubProps {
+  item: { id: string; path: string; manualBoxes: Box[] | null }
+  index: number
+  onActivate: (index: number, source: { width: number; height: number }) => void
+  onPress: (
+    index: number,
+    point: { x: number; y: number },
+    source: { width: number; height: number }
+  ) => void
+  onMove: (index: number, point: { x: number; y: number }) => void
+  onRelease: (index: number) => void
+  onBoxClick: (index: number, box: Box) => void
+}
+
+// Konva needs a real canvas; the panel is replaced by a stub that forwards the callbacks.
+vi.mock('./RecognitionPanel', () => ({
+  default: (props: PanelStubProps) => (
+    <div data-testid="recognition-panel">
+      <span data-testid="panel-path">{props.item.path}</span>
+      <button
+        type="button"
+        onClick={() => {
+          const source = { width: 100, height: 100 }
+          props.onActivate(props.index, source)
+          props.onPress(props.index, { x: 10, y: 10 }, source)
+          props.onMove(props.index, { x: 60, y: 60 })
+          props.onRelease(props.index)
+        }}
+      >
+        draw-box
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          const box = props.item.manualBoxes?.[0]
+          if (box !== undefined) props.onBoxClick(props.index, box)
+        }}
+      >
+        click-first-box
+      </button>
+    </div>
+  )
+}))
 
 function item(id: string, path: string): RecognitionItem {
   return {
@@ -33,6 +82,13 @@ const session: RecognitionSession = {
   )
 }
 
+const config: ClassConfig = {
+  classes: [
+    { id: 0, class: 'person', key: 'Q' },
+    { id: 1, class: 'car', key: 'W' }
+  ]
+}
+
 const calls: Array<{ channel: string; request: unknown }> = []
 let handlers: Partial<Record<InvokeChannel, Handler>> = {}
 
@@ -41,6 +97,7 @@ function install(): void {
   handlers = {
     'app:openDirectoryDialog': () => ({ ok: true, data: { canceled: false, path: '/in' } }),
     'recognition:openFolder': () => ({ ok: true, data: session }),
+    'recognition:loadConfig': () => ({ ok: true, data: config }),
     'recognition:accept': (r) => {
       const { path } = r as { path: string }
       return {
@@ -88,6 +145,7 @@ async function mountAndOpen() {
   )
   await user.click(screen.getByRole('button', { name: 'Open Folder' }))
   await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
+  await screen.findByRole('button', { name: 'person [Q]' })
   return store
 }
 
@@ -151,5 +209,61 @@ describe('Recognition screen', () => {
     press('recognition.prev')
     expect(selectRecognition(store.getState()).position).toBe(0)
     expect(calls.map((c) => c.channel)).not.toContain('recognition:restore')
+  })
+})
+
+describe('Recognition box editing (spec §4.3)', () => {
+  it('drawing a box then picking a class adds a user box to the active item', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(boxes).toHaveLength(1)
+    expect(boxes?.[0]).toMatchObject({ classId: 0, source: 'user' })
+  })
+
+  it('picking a class with no pending box removes every box of that class', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+  })
+
+  it('clicking an existing box opens the reclass dialog; picking a class re-classes it', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    await user.click(within(firstPanel).getByRole('button', { name: 'click-first-box' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Re-class box' })
+    await user.click(within(dialog).getByRole('button', { name: 'car [W]' }))
+
+    const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(boxes).toHaveLength(1)
+    expect(boxes?.[0].classId).toBe(1)
+  })
+
+  it('Delete in the reclass dialog removes the box', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    await user.click(within(firstPanel).getByRole('button', { name: 'click-first-box' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Re-class box' })
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
   })
 })
