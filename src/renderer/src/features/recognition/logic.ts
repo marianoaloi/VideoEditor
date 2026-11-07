@@ -6,7 +6,7 @@
  * tagging used different, inconsistent panels) by never letting navigation follow the active
  * panel: the first visible panel is always "the current image", full stop.
  */
-import type { RecognitionItem } from '@shared/domain/recognition'
+import type { RecognitionItem, TagDiffKind } from '@shared/domain/recognition'
 
 /** 1 panel for a single-file/single-item session; 4 otherwise (spec §4.2). */
 export function panelCount(itemCount: number): 1 | 4 {
@@ -46,4 +46,40 @@ export function descriptionLine(items: readonly RecognitionItem[], position: num
   if (item === null) return ''
   const suffix = item.deleted ? ' [DELETED]' : ''
   return `${item.path}  ${position + 1}/${items.length}${suffix}`
+}
+
+export interface AutoReviewStopInfo {
+  kind: Exclude<TagDiffKind, null>
+  fileCount: number
+  aiCount: number
+  position: number
+}
+
+/** The status label auto-review shows when it stops (spec §4.7's table, 1-based position). */
+export function autoReviewStatusLabel(stop: AutoReviewStopInfo): string {
+  const n = stop.position + 1
+  switch (stop.kind) {
+    case 'empty':
+      return `Empty tags recognitions - ${n}`
+    case 'count':
+      return `Diff qtd tags f:${stop.fileCount} IA:${stop.aiCount} - ${n}`
+    case 'class':
+      return `Diff type tags - ${n}`
+    case 'geometry':
+      return `Diff size of tags - ${n}`
+  }
+}
+
+/** Background colour for `autoReviewStatusLabel` (spec §4.7's table). */
+export function autoReviewStatusColor(kind: Exclude<TagDiffKind, null>): string {
+  switch (kind) {
+    case 'empty':
+      return '#000000'
+    case 'count':
+      return '#f44336' // red
+    case 'class':
+      return '#90ee90' // light green
+    case 'geometry':
+      return '#ffeb3b' // yellow
+  }
 }

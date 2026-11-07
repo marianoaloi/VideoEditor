@@ -3,6 +3,8 @@ import type { RecognitionItem } from '@shared/domain/recognition'
 import {
   activeItem,
   activeItemIndex,
+  autoReviewStatusColor,
+  autoReviewStatusLabel,
   currentItem,
   descriptionLine,
   panelCount,
@@ -75,5 +77,27 @@ describe('descriptionLine (spec §4.2)', () => {
 
   it('is empty past the end of the list', () => {
     expect(descriptionLine([], 0)).toBe('')
+  })
+})
+
+describe('autoReviewStatusLabel / autoReviewStatusColor (spec §4.7)', () => {
+  it('formats each diff kind exactly as the spec table, 1-based position', () => {
+    expect(autoReviewStatusLabel({ kind: 'empty', fileCount: 0, aiCount: 0, position: 4 })).toBe(
+      'Empty tags recognitions - 5'
+    )
+    expect(autoReviewStatusLabel({ kind: 'count', fileCount: 2, aiCount: 3, position: 0 })).toBe(
+      'Diff qtd tags f:2 IA:3 - 1'
+    )
+    expect(autoReviewStatusLabel({ kind: 'class', fileCount: 1, aiCount: 1, position: 1 })).toBe(
+      'Diff type tags - 2'
+    )
+    expect(autoReviewStatusLabel({ kind: 'geometry', fileCount: 1, aiCount: 1, position: 1 })).toBe(
+      'Diff size of tags - 2'
+    )
+  })
+
+  it('gives a distinct colour per kind', () => {
+    const colors = (['empty', 'count', 'class', 'geometry'] as const).map(autoReviewStatusColor)
+    expect(new Set(colors).size).toBe(4)
   })
 })

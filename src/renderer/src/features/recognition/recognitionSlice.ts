@@ -1,10 +1,18 @@
-/** Recognition state (spec §4.1-§4.3): the opened folder, its items, position and boxes. */
+/** Recognition state (spec §4.1-§4.3, §4.7): the opened folder, its items, position and boxes. */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { Box, ClassEntry, RecognitionItem } from '@shared/domain/recognition'
+import type { Box, ClassEntry, RecognitionItem, TagDiffKind } from '@shared/domain/recognition'
 import type { SerializedError } from '../../app/api'
 import type { RootState } from '../../app/store'
 
 export type RecognitionStatus = 'idle' | 'opening' | 'ready' | 'error'
+
+/** Why auto-review stopped (spec §4.7's table), and at which position. */
+export interface AutoReviewStop {
+  kind: Exclude<TagDiffKind, null>
+  fileCount: number
+  aiCount: number
+  position: number
+}
 
 export interface RecognitionState {
   sessionId: string | null
@@ -21,6 +29,9 @@ export interface RecognitionState {
   onnxModel: string | null
   /** "Hide tags" (spec §4.3 key `3`): view-only, never written to disk. */
   hideTags: boolean
+  /** "Auto save with file and recognize" (spec §4.7). */
+  autoReview: boolean
+  autoReviewStop: AutoReviewStop | null
 }
 
 const initialState: RecognitionState = {
@@ -34,7 +45,9 @@ const initialState: RecognitionState = {
   error: null,
   classes: [],
   onnxModel: null,
-  hideTags: false
+  hideTags: false,
+  autoReview: false,
+  autoReviewStop: null
 }
 
 function manualBoxesOf(item: RecognitionItem): Box[] {
@@ -83,6 +96,15 @@ const recognitionSlice = createSlice({
     },
     hideTagsToggled(state) {
       state.hideTags = !state.hideTags
+    },
+    autoReviewStarted(state) {
+      state.autoReview = true
+      state.autoReviewStop = null
+    },
+    /** `null` stop = turned off externally (Prev, spec §4.4) or ran out of images, no banner. */
+    autoReviewStopped(state, action: PayloadAction<AutoReviewStop | null>) {
+      state.autoReview = false
+      state.autoReviewStop = action.payload
     },
     /** Reload from file / clear / copy-to-next/prev all land here (spec §4.3 keys `2`, `4`, Ctrl+D). */
     manualBoxesSet(state, action: PayloadAction<{ index: number; boxes: Box[] }>) {
@@ -142,6 +164,8 @@ export const {
   positionSet,
   configLoaded,
   hideTagsToggled,
+  autoReviewStarted,
+  autoReviewStopped,
   manualBoxesSet,
   tagsReplaced,
   boxAdded,

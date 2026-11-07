@@ -104,3 +104,10 @@ test('End rotates the real file 90 degrees and bumps its cache-busting version',
     .toEqual([480, 640])
   expect(files('bkp')).toEqual(['p3.jpg']) // the pre-rotate original, backed up
 })
+
+test('Auto Review runs without crashing and shows a status banner when it stops', async () => {
+  await e2e.page.getByRole('checkbox', { name: 'Auto Review' }).click()
+  // No label sidecar and no AI model configured: both tag sets are empty, so it stops at once.
+  await expect(e2e.page.getByText(/Empty tags recognitions/)).toBeVisible()
+  expect(e2e.consoleErrors).toEqual([])
+})

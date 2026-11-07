@@ -1,12 +1,15 @@
-/** Recognition's open/accept/ignore/restore/tagging thunks (spec §4.1, §4.3, §4.4). */
-import type { AcceptRecognitionImageResult, RecognitionItem } from '@shared/domain/recognition'
+/** Recognition's open/accept/ignore/restore/tagging/auto-review thunks (spec §4.1, §4.3, §4.4, §4.7). */
+import type { AcceptRecognitionImageResult, Box, RecognitionItem } from '@shared/domain/recognition'
 import { cloneBoxes } from '@shared/core/boxMath'
+import { compareTags } from '@shared/core/compareTags'
 import { call, toSerializedError } from '../../app/api'
 import { notify } from '../../app/notifications/notify'
 import { createAppAsyncThunk } from '../../app/thunk'
 import { activeItem, activeItemIndex, currentItem } from './logic'
 import {
   activePanelSet,
+  autoReviewStarted,
+  autoReviewStopped,
   configLoaded,
   folderOpenFailed,
   folderOpened,
@@ -103,11 +106,12 @@ export const ignoreCurrent = createAppAsyncThunk(
   }
 )
 
-/** Prev: un-accept/un-ignore the item just before `position` (spec §4.4). */
+/** Prev: un-accept/un-ignore the item just before `position` (spec §4.4; also turns off auto-review). */
 export const restorePrevious = createAppAsyncThunk(
   'recognition/restorePrevious',
   async (_: void, { getState, dispatch }) => {
     const state = selectRecognition(getState())
+    if (state.autoReview) dispatch(autoReviewStopped(null))
     if (state.sessionId === null || state.position === 0) return
     const targetIndex = state.position - 1
     const item = state.items[targetIndex]
@@ -266,5 +270,85 @@ export const rotateActive = createAppAsyncThunk(
         notify('error', 'Could not rotate the image', { detail: toSerializedError(error).message })
       )
     }
+  }
+)
+
+async function predictOne(
+  sessionId: string,
+  modelPath: string | null,
+  path: string
+): Promise<Box[]> {
+  if (modelPath === null) return []
+  const result = await call('recognition:predict', {
+    sessionId,
+    taskId: crypto.randomUUID(),
+    modelPath,
+    paths: [path]
+  })
+  return result.boxesByPath[path] ?? []
+}
+
+/**
+ * Auto-review (spec §4.7): walks forward from `position`, auto-accepting images whose file
+ * labels already agree with a fresh AI prediction, and stopping at the first one that doesn't.
+ * Checked at the top of every iteration, so toggling it off (the UI, or Prev) breaks the loop.
+ */
+export const runAutoReview = createAppAsyncThunk(
+  'recognition/runAutoReview',
+  async (_: void, { getState, dispatch }) => {
+    dispatch(autoReviewStarted())
+    for (;;) {
+      const state = selectRecognition(getState())
+      if (!state.autoReview) return
+      const item = currentItem(state.items, state.position)
+      if (state.sessionId === null || item === null) {
+        dispatch(autoReviewStopped(null))
+        return
+      }
+      let fileBoxes: Box[] | null
+      let aiBoxes: Box[]
+      try {
+        fileBoxes = await call('recognition:readLabels', {
+          sessionId: state.sessionId,
+          path: item.path,
+          classCount: state.classes.length
+        })
+        aiBoxes = await predictOne(state.sessionId, state.onnxModel, item.path)
+      } catch (error: unknown) {
+        dispatch(
+          notify('error', 'Auto-review stopped: could not load tags', {
+            detail: toSerializedError(error).message
+          })
+        )
+        dispatch(autoReviewStopped(null))
+        return
+      }
+      const diff = compareTags(fileBoxes, aiBoxes)
+      dispatch(
+        itemReplaced({
+          index: state.position,
+          item: { ...item, manualBoxes: fileBoxes ?? [], aiBoxes }
+        })
+      )
+      if (diff !== null) {
+        dispatch(
+          autoReviewStopped({
+            kind: diff,
+            fileCount: fileBoxes?.length ?? 0,
+            aiCount: aiBoxes.length,
+            position: state.position
+          })
+        )
+        return
+      }
+      await dispatch(acceptCurrent())
+    }
+  }
+)
+
+export const stopAutoReview = createAppAsyncThunk(
+  'recognition/stopAutoReview',
+  (_: void, { dispatch }) => {
+    dispatch(autoReviewStopped(null))
   }
 )

@@ -14,7 +14,7 @@ import { setBridge } from '../../app/api'
 import { allHandlers, clearHandlers } from '../../app/keymap/registry'
 import { createAppStore } from '../../app/store'
 import RecognitionScreen from './RecognitionScreen'
-import { selectRecognition } from './recognitionSlice'
+import { autoReviewStarted, selectRecognition } from './recognitionSlice'
 
 type Handler = (request: unknown) => IpcResult<unknown> | Promise<IpcResult<unknown>>
 
@@ -431,5 +431,70 @@ describe('Recognition key table (Phase 6)', () => {
     await user.click(screen.getByRole('button', { name: 'Open Folder' }))
     await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
     expect(await screen.findByText(/Class key collision/)).toBeInTheDocument()
+  })
+})
+
+describe('Recognition auto-review (spec §4.7)', () => {
+  it('stops immediately when the file and AI tags disagree', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    await user.click(screen.getByRole('checkbox', { name: 'Auto Review' }))
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).autoReviewStop).toMatchObject({
+        kind: 'class',
+        position: 0
+      })
+    })
+    expect(selectRecognition(store.getState()).position).toBe(0)
+    expect(selectRecognition(store.getState()).autoReview).toBe(false)
+    expect(await screen.findByText('Diff type tags - 1')).toBeInTheDocument()
+  })
+
+  it('auto-accepts matching images, stopping at the first real mismatch', async () => {
+    const matching = {
+      id: 'm',
+      classId: 0,
+      cx: 0.5,
+      cy: 0.5,
+      w: 0.2,
+      h: 0.2,
+      confidence: 1,
+      source: 'file' as const
+    }
+    handlers['recognition:readLabels'] = () => ({ ok: true, data: [matching] })
+    handlers['recognition:predict'] = (r) => {
+      const { paths } = r as { paths: string[] }
+      const path = paths[0]
+      const mismatched = path.endsWith('c.png')
+      const aiBox = { ...matching, id: 'ai', source: 'ai' as const, classId: mismatched ? 9 : 0 }
+      return {
+        ok: true,
+        data: {
+          taskId: 't',
+          boxesByPath: { [path]: [aiBox] },
+          done: 1,
+          failed: 0,
+          cancelled: false
+        }
+      }
+    }
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    await user.click(screen.getByRole('checkbox', { name: 'Auto Review' }))
+    await waitFor(() => expect(selectRecognition(store.getState()).autoReviewStop).not.toBeNull())
+
+    const state = selectRecognition(store.getState())
+    expect(state.position).toBe(2) // a.png, b.png auto-accepted; stopped at c.png
+    expect(state.autoReviewStop).toMatchObject({ kind: 'class', position: 2 })
+    expect(state.items[0].status).toBe('accepted')
+    expect(state.items[1].status).toBe('accepted')
+  })
+
+  it('Prev turns auto-review off (spec §4.4)', async () => {
+    const store = await mountAndOpen()
+    store.dispatch(autoReviewStarted())
+    expect(selectRecognition(store.getState()).autoReview).toBe(true)
+    press('recognition.prev')
+    expect(selectRecognition(store.getState()).autoReview).toBe(false)
   })
 })

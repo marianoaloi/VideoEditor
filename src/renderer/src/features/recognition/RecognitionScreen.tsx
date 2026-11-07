@@ -5,6 +5,8 @@
 import { useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import Typography from '@mui/material/Typography'
 import { pixelBoundsToBox } from '@shared/core/boxMath'
 import type { Point } from '@shared/core/cropMath'
@@ -23,7 +25,13 @@ import { call } from '../../app/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
 import { detectKeyCollisions } from './keyCollisions'
-import { activeItemIndex, descriptionLine, visiblePanels } from './logic'
+import {
+  activeItemIndex,
+  autoReviewStatusColor,
+  autoReviewStatusLabel,
+  descriptionLine,
+  visiblePanels
+} from './logic'
 import RecognitionPanel from './RecognitionPanel'
 import {
   activePanelSet,
@@ -45,7 +53,9 @@ import {
   reloadFromFile,
   rerunAi,
   restorePrevious,
-  rotateActive
+  rotateActive,
+  runAutoReview,
+  stopAutoReview
 } from './recognitionThunks'
 import { BUILTIN_RECOGNITION_KEYS, useRecognitionKeys } from './useRecognitionKeys'
 
@@ -141,7 +151,25 @@ export default function RecognitionScreen() {
         <Button size="small" variant="outlined" onClick={() => void openFolder()}>
           Open Folder
         </Button>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={state.autoReview}
+              onChange={() =>
+                state.autoReview ? void dispatch(stopAutoReview()) : void dispatch(runAutoReview())
+              }
+            />
+          }
+          label="Auto Review"
+        />
       </Box>
+      {state.autoReviewStop !== null && (
+        <Typography
+          sx={{ px: 1, color: '#000', bgcolor: autoReviewStatusColor(state.autoReviewStop.kind) }}
+        >
+          {autoReviewStatusLabel(state.autoReviewStop)}
+        </Typography>
+      )}
       {collisions.length > 0 && (
         <Typography color="warning.main" variant="caption">
           Class key collision with a built-in shortcut:{' '}
