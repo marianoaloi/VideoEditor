@@ -498,3 +498,41 @@ describe('Recognition auto-review (spec §4.7)', () => {
     expect(selectRecognition(store.getState()).autoReview).toBe(false)
   })
 })
+
+describe('Recognition zoom window (spec §4.9)', () => {
+  it('Ctrl+S opens the zoom window over the active image, with its boxes overlaid', async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    expect(within(dialog).getAllByTestId('recognition-zoom-box')).toHaveLength(1)
+  })
+
+  it('clicking a box in the zoom window opens the reclass dialog', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.zoom')
+    const zoomDialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    await user.click(within(zoomDialog).getByTestId('recognition-zoom-box'))
+
+    const reclassDialog = await screen.findByRole('dialog', { name: 'Re-class box' })
+    await user.click(within(reclassDialog).getByRole('button', { name: 'car [W]' }))
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(1)
+  })
+
+  it('Escape closes the zoom window', async () => {
+    await mountAndOpen()
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    press('recognitionZoom.close')
+    await waitFor(() => expect(dialog).not.toBeVisible())
+  })
+})

@@ -12,8 +12,10 @@ import { pixelBoundsToBox } from '@shared/core/boxMath'
 import type { Point } from '@shared/core/cropMath'
 import type { Size } from '@shared/domain/geometry'
 import type { Box as RecognitionBox } from '@shared/domain/recognition'
+import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import ClassButtons from '../../components/RecognitionCanvas/ClassButtons'
 import ReclassDialog from '../../components/RecognitionCanvas/ReclassDialog'
+import RecognitionZoomDialog from '../../components/RecognitionCanvas/RecognitionZoomDialog'
 import {
   EMPTY_PENDING_BOX,
   movePendingBox,
@@ -26,6 +28,7 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
 import { detectKeyCollisions } from './keyCollisions'
 import {
+  activeItem,
   activeItemIndex,
   autoReviewStatusColor,
   autoReviewStatusLabel,
@@ -74,6 +77,7 @@ export default function RecognitionScreen() {
   const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
   const boundsRef = useRef<Size>({ width: 0, height: 0 })
   const [reclassTarget, setReclassTarget] = useState<ReclassTarget | null>(null)
+  const [zoomOpen, setZoomOpen] = useState(false)
 
   const openFolder = async (): Promise<void> => {
     try {
@@ -134,10 +138,13 @@ export default function RecognitionScreen() {
       copyToNext: () => void dispatch(copyBoxesToNext()),
       copyToPrev: () => void dispatch(copyBoxesToPrev()),
       copyAiToManualThenNext: () => void dispatch(copyAiToManualThenNext()),
+      openZoom: () => setZoomOpen(true),
       onClassKey: handleClassPick
     },
     state.classes
   )
+
+  const zoomItem = activeItem(state.items, state.position, state.activePanel)
 
   const collisions = detectKeyCollisions(state.classes, BUILTIN_RECOGNITION_KEYS)
   const empty = state.status === 'ready' && state.items.length === 0
@@ -227,6 +234,21 @@ export default function RecognitionScreen() {
         }}
         onCancel={() => setReclassTarget(null)}
       />
+      {zoomItem !== null && (
+        <RecognitionZoomDialog
+          open={zoomOpen}
+          imageUrl={toMediaUrl(zoomItem.path, { version: zoomItem.version })}
+          title={zoomItem.path}
+          boxes={zoomItem.manualBoxes ?? []}
+          onClose={() => setZoomOpen(false)}
+          onBoxClick={(box) =>
+            setReclassTarget({
+              index: activeItemIndex(state.position, state.activePanel),
+              boxId: box.id
+            })
+          }
+        />
+      )}
     </Box>
   )
 }

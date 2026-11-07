@@ -111,3 +111,17 @@ test('Auto Review runs without crashing and shows a status banner when it stops'
   await expect(e2e.page.getByText(/Empty tags recognitions/)).toBeVisible()
   expect(e2e.consoleErrors).toEqual([])
 })
+
+test('Ctrl+S opens the zoom window with the real image; Escape closes it', async () => {
+  // Move focus off the Auto Review checkbox first: the keymap treats any focused <input> as a
+  // text field and suppresses shortcuts there, same as it would for a real text box.
+  await e2e.page.getByTestId('item-label').click()
+  await e2e.page.keyboard.press('Control+s')
+  const dialog = e2e.page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Zoomed picture')).toBeVisible()
+
+  await e2e.page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  expect(e2e.consoleErrors).toEqual([])
+})
