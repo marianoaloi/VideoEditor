@@ -4,6 +4,15 @@
  * Not ported: `Ctrl+Shift+A`/`Ctrl+Shift+Q` ("accept and close"/"...and clone"). Those close the
  * legacy app's single-image embedded window; this port has no such window to close (every
  * workspace is a persistent tab), so there is nothing for them to do here.
+ *
+ * Also not ported (spec §4.1/§4.10, the embedding/CLI contract): `-f`/`-c`/`-r`/`--log` CLI args,
+ * the embedded single-image/list-input startup modes, and `finishedFFSignal`/`byChoiceSignal`.
+ * All three exist so `myvideos`/`choicevideos` could launch or embed the standalone Recognition
+ * script as a separate Qt process/widget. This port has no sibling apps to launch it, no other
+ * process to embed it into, and no workspace (video triage, cutter, ...) supports a CLI-opened
+ * file either -- adding one only for Recognition would be new, speculative, unused surface area,
+ * not a port of existing behaviour. `Esc`-closes-the-window is the same embedded-mode-only case
+ * as `Ctrl+Shift+A`/`Q` above.
  */
 import type { ClassEntry } from '@shared/domain/recognition'
 import { useKeymap } from '../../app/keymap/useKeymap'
