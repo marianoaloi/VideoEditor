@@ -2,7 +2,7 @@
  * Recognition workspace (spec §4.1-§4.4): a 1/4-panel image strip with accept/ignore/restore
  * navigation and manual box annotation (draw, class, re-class, delete).
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
@@ -56,6 +56,7 @@ import {
   copyBoxesToNext,
   copyBoxesToPrev,
   cropActive,
+  ensureBoxesLoaded,
   ignoreCurrent,
   openRecognitionFolder,
   reloadFromFile,
@@ -134,6 +135,15 @@ export default function RecognitionScreen() {
   }
 
   const zoomItem = activeItem(state.items, state.position, state.activePanel)
+
+  // Auto-load each VISIBLE item's label sidecar the first time it's shown (spec §4.6's
+  // "for each visible panel..." -- not the whole folder at once).
+  useEffect(() => {
+    if (state.sessionId === null) return
+    panels.forEach((item, i) => {
+      if (item.manualBoxes === null) void dispatch(ensureBoxesLoaded(state.position + i))
+    })
+  }, [panels, state.position, state.sessionId, dispatch])
 
   const openCrop = (): void => {
     if (zoomItem === null) return

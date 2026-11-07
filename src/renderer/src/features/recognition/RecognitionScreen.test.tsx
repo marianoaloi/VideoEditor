@@ -645,3 +645,41 @@ describe('Recognition tools wired into the UI (Phase 9)', () => {
     expect(state.items.every((i) => i.kind === 'image')).toBe(true)
   })
 })
+
+describe('Recognition auto-loads a visible item label on first show', () => {
+  it('reads the sidecar for a freshly scanned item (manualBoxes null) without pressing 2', async () => {
+    handlers['recognition:openFolder'] = () => ({
+      ok: true,
+      data: {
+        sessionId: 's1',
+        root: '/in',
+        items: session.items.map((i) => ({ ...i, manualBoxes: null }))
+      }
+    })
+    const store = await mountAndOpen()
+    await waitFor(() => {
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toEqual([
+        {
+          id: 'file-0',
+          classId: 0,
+          cx: 0.4,
+          cy: 0.4,
+          w: 0.1,
+          h: 0.1,
+          confidence: 1,
+          source: 'file'
+        }
+      ])
+    })
+    expect(calls.map((c) => c.channel)).toContain('recognition:readLabels')
+  })
+
+  it('never re-fetches once an item is loaded (even if loaded as an empty array)', async () => {
+    handlers['recognition:openFolder'] = () => ({
+      ok: true,
+      data: { sessionId: 's1', root: '/in', items: session.items } // manualBoxes: [] already
+    })
+    await mountAndOpen()
+    expect(calls.map((c) => c.channel)).not.toContain('recognition:readLabels')
+  })
+})

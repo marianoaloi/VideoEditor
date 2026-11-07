@@ -184,3 +184,31 @@ test('an animated GIF in the folder is auto-expanded into frame items on open', 
   expect(files().filter((f) => f.startsWith('anim.gif_'))).toHaveLength(2)
   expect(e2e.consoleErrors).toEqual([])
 })
+
+test.describe('a pre-existing label sidecar auto-loads without pressing 2', () => {
+  let sidecarDir: string
+
+  test.beforeAll(() => {
+    sidecarDir = makeTempDir('ve-e2e-recognition-sidecar-')
+    makeImage(join(sidecarDir, 'tagged.png'), 'a', 640, 480)
+    writeFileSync(join(sidecarDir, 'tagged.txt'), '0 0.500000 0.500000 0.200000 0.200000\n')
+    writeFileSync(
+      join(sidecarDir, 'config.config'),
+      JSON.stringify({ classes: [{ id: 0, class: 'person', key: 'Q' }] })
+    )
+  })
+  test.afterAll(() => removeDir(sidecarDir))
+
+  test('the box from tagged.txt appears as soon as the folder opens', async () => {
+    await e2e.stubDirectoryDialog(sidecarDir)
+    await e2e.page.getByRole('button', { name: 'Open Folder' }).click()
+    await expect(e2e.page.getByTestId('item-label')).toContainText('tagged.png')
+
+    // No "2" key press anywhere above: the box must come from the auto-load, not a manual reload.
+    // The zoom window's overlay is used to inspect it since it's the simplest real DOM check.
+    await e2e.page.getByTestId('item-label').click()
+    await e2e.page.keyboard.press('Control+s')
+    await expect(e2e.page.getByTestId('recognition-zoom-box')).toHaveCount(1)
+    await e2e.page.keyboard.press('Escape')
+  })
+})

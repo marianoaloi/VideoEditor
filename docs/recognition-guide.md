@@ -134,22 +134,21 @@ Your folder has the standard YOLO layout: `carga\carga\images\*.jpg` and a **sib
 - If you **open `carga\carga`** itself: Recognition skips any top-level subfolder named
   `images`/`labels`/`ignore` (it treats those as its *own* output, not input) — so it will find
   **zero images** and show "No images in this folder".
-- If you **open `carga\carga\images`** directly: Recognition *will* list your images. But when
-  it looks for an image's labels (key `2`, or Auto Review), it looks for a `.txt` file in the
-  **same folder as the image** (a "sidecar"), not in a separate `labels/` folder. Since your
-  `.txt` files live in the sibling `labels\` folder, Recognition won't find them automatically —
-  every image will show up with no boxes until you press `1` (predict) or draw by hand.
+- If you **open `carga\carga\images`** directly: Recognition *will* list your images, and it
+  auto-loads each one's labels the first time it's shown (no key press needed — see §6). But it
+  looks for a `.txt` file in the **same folder as the image** (a "sidecar"), not in a separate
+  `labels/` folder. Since your `.txt` files live in the sibling `labels\` folder, nothing will
+  load automatically — every image will show up with no boxes until you press `1` (predict) or
+  draw by hand.
 
 **To actually review your existing labels in Recognition:**
 
 1. Copy (don't just move, in case something goes wrong) every `.txt` file from
    `carga\carga\labels\` into `carga\carga\images\`, so each image has its label sitting right
    next to it (`images\pic001.jpg` + `images\pic001.txt`).
-2. Open `carga\carga\images` as the Recognition folder.
-3. For each image, press `2` (Reload from file) to pull its existing boxes into view — or just
-   use Auto Review if you also have an ONNX model configured, since it reads the sidecar itself
-   for the comparison.
-4. Accepting an image from here will create a **new** `images\images\` and `images\labels\`
+2. Open `carga\carga\images` as the Recognition folder. Each image's boxes now load
+   automatically as it's shown — no extra step needed.
+3. Accepting an image from here will create a **new** `images\images\` and `images\labels\`
    under the folder you opened (Recognition always writes `<root>/images/` and `<root>/labels/`
    relative to whatever root you opened) — it will **not** write back into your original
    `carga\carga\labels\`. Plan for that nesting, or move things around afterward.
@@ -157,6 +156,15 @@ Your folder has the standard YOLO layout: `carga\carga\images\*.jpg` and a **sib
 If you'd rather I script the sidecar copy, or adjust Recognition to read a sibling `labels/`
 folder directly (a real, reasonable change — just not built yet), say so and I'll do it as a
 follow-up.
+
+## 6. Auto-loading labels
+
+The first time an image becomes visible (on opening the folder, or when you scroll/navigate to
+it), Recognition automatically reads its sidecar `.txt` in the background and fills in the boxes
+— you don't need to press `2`. This only happens **once per image**: after that, its boxes are
+considered "loaded" (even if the load found none), so your edits are never silently overwritten.
+Key `2` still works as a manual **re**-load if you want to discard edits and pull the file's
+version back in.
 
 ## Known limitations (as of this version)
 

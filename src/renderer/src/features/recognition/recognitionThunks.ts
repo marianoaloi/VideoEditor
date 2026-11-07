@@ -226,6 +226,31 @@ export const reloadFromFile = createAppAsyncThunk(
   }
 )
 
+/**
+ * Auto-loads an item's label sidecar the first time it's shown (spec §4.6's `fillMedia` cache
+ * order: cache -> sidecar file -> ... -> empty). `manualBoxes === null` means "never loaded yet"
+ * -- not "loaded, zero boxes" (that's `[]`) -- so this only runs once per item, and never
+ * overwrites a hand-drawn or already-loaded empty result.
+ */
+export const ensureBoxesLoaded = createAppAsyncThunk(
+  'recognition/ensureBoxesLoaded',
+  async (index: number, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const item = state.items[index]
+    if (state.sessionId === null || item === undefined || item.manualBoxes !== null) return
+    try {
+      const boxes = await call('recognition:readLabels', {
+        sessionId: state.sessionId,
+        path: item.path,
+        classCount: state.classes.length
+      })
+      dispatch(manualBoxesSet({ index, boxes: boxes ?? [] }))
+    } catch {
+      // Background load: stay silent (no toast per image while browsing); `2` still works by hand.
+    }
+  }
+)
+
 /** Copy the active image's boxes to its neighbour (spec §4.3 Ctrl+D / Ctrl+Shift+D), deep-copied. */
 export const copyBoxesToNext = createAppAsyncThunk(
   'recognition/copyBoxesToNext',
