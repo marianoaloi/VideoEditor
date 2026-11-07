@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -581,6 +581,58 @@ describe('Recognition zoom window (spec §4.9)', () => {
     const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
     press('recognitionZoom.close')
     await waitFor(() => expect(dialog).not.toBeVisible())
+  })
+
+  it("shows each box's class name as a label in the zoom window", async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    expect(within(dialog).getByText('person')).toBeVisible()
+  })
+
+  it('Shift+drag draws a box in the zoom window; picking a class adds it', async () => {
+    const user = userEvent.setup()
+    class FakeZoomImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 200
+      naturalHeight = 150
+      private currentSrc = ''
+      get src(): string {
+        return this.currentSrc
+      }
+      set src(value: string) {
+        this.currentSrc = value
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const store = await mountAndOpen()
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      // Image is 200x150, viewport falls back to 900x560: the picture is centred, so pan is
+      // (350, 205) -- these screen points land inside it (natural ~50..100, ~45..95).
+      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+
+      await user.click(within(dialog).getByRole('button', { name: 'person [Q]' }))
+
+      const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+      expect(boxes).toHaveLength(1)
+      expect(boxes?.[0]).toMatchObject({ classId: 0, source: 'user' })
+      expect(boxes?.[0].w).toBeGreaterThan(0)
+      expect(boxes?.[0].h).toBeGreaterThan(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

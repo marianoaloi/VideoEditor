@@ -1,14 +1,21 @@
 /**
  * Recognition's zoom/inspect window (spec §4.9): the same pan/zoom/brightness/contrast/rotation
  * preview as `ZoomViewer` (never saved to disk), with the active image's boxes overlaid so they
- * can be re-classed or deleted. Modal keymap scope `zoom`, opened by `Ctrl+S`/`Ctrl+Shift+S`.
+ * can be re-classed or deleted, plus drawing a brand-new box.
  *
- * Simplified from the spec: drawing a NEW box in the zoom window is not supported here (use the
- * main panel); the overlay is also hidden while the preview rotation is non-zero, since its
- * screen position is only simple to compute for the unrotated case. Re-class/delete of an
- * existing box both work at any zoom/pan.
+ * A plain drag still pans (ZoomCanvas's own behaviour); Shift+drag draws a box instead, so the
+ * two gestures never fight over the same mouse-down. The overlay (existing boxes, drawing, and
+ * labels) is hidden while the preview rotation is non-zero, since its screen position is only
+ * simple to compute for the unrotated case.
  */
-import { useCallback, useEffect, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
 import CloseIcon from '@mui/icons-material/Close'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -17,7 +24,8 @@ import IconButton from '@mui/material/IconButton'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import { NEUTRAL_SLIDERS, type SliderValues } from '@shared/core/adjustments'
-import { boxToPixelBounds } from '@shared/core/boxMath'
+import { boxToPixelBounds, pixelBoundsToBox } from '@shared/core/boxMath'
+import type { Point } from '@shared/core/cropMath'
 import {
   ZOOM_SLIDER_MAX,
   ZOOM_SLIDER_MIN,
@@ -31,11 +39,20 @@ import {
   zoomToFit,
   type Pan
 } from '@shared/core/zoomMath'
-import type { Box as RecognitionBox } from '@shared/domain/recognition'
+import type { Box as RecognitionBox, ClassEntry } from '@shared/domain/recognition'
 import { useAppDispatch } from '../../app/hooks'
 import { modalClosed, modalOpened } from '../../app/keymap/keymapSlice'
 import type { KeyBinding } from '../../app/keymap/types'
 import { useKeymap } from '../../app/keymap/useKeymap'
+import ClassButtons from './ClassButtons'
+import {
+  COLOR_BY_SOURCE,
+  EMPTY_PENDING_BOX,
+  movePendingBox,
+  pressPendingBox,
+  releasePendingBox,
+  type PendingBoxModel
+} from './boxSelection'
 import CropSliders from '../CropDialog/CropSliders'
 import { useElementSize, useLoadedImage } from '../CropDialog/hooks'
 import ZoomCanvas from '../ZoomViewer/ZoomCanvas'
@@ -45,8 +62,11 @@ export interface RecognitionZoomDialogProps {
   imageUrl: string
   title?: string
   boxes: readonly RecognitionBox[]
+  classes: readonly ClassEntry[]
+  classNameById: Readonly<Record<number, string>>
   onClose: () => void
   onBoxClick: (box: RecognitionBox) => void
+  onAddBox: (box: RecognitionBox) => void
 }
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
@@ -63,9 +83,18 @@ function centred(width: number, height: number, scale: number, viewport = FALLBA
 /** No `width`/`height` props (unlike `ZoomViewer`): Recognition doesn't track them on the item,
  * so the natural size comes from the loaded `<img>` itself once it decodes. */
 export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps) {
-  const { open, imageUrl, title, boxes, onClose, onBoxClick } = props
+  const { open, imageUrl, title, boxes, classes, classNameById, onClose, onBoxClick, onAddBox } =
+    props
   const dispatch = useAppDispatch()
   const { ref, size } = useElementSize<HTMLDivElement>()
+  const container = useRef<HTMLDivElement | null>(null)
+  const setContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      container.current = node
+      ref(node)
+    },
+    [ref]
+  )
   const viewport = size ?? FALLBACK_VIEWPORT
   const loaded = useLoadedImage(open ? imageUrl : null)
   const natural = {
@@ -74,11 +103,13 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   }
   const [view, setView] = useState<View>(() => centred(0, 0, 1))
   const [sliders, setSliders] = useState<SliderValues>(NEUTRAL_SLIDERS)
+  const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
 
   useEffect(() => {
     if (!open || natural.width === 0) return
     setView(centred(natural.width, natural.height, 1, viewport))
     setSliders(NEUTRAL_SLIDERS)
+    setPending(EMPTY_PENDING_BOX)
     // Reset only when another picture is opened/decoded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, imageUrl, natural.width, natural.height])
@@ -88,6 +119,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     dispatch(modalOpened('zoom'))
     return () => {
       dispatch(modalClosed('zoom'))
+      setPending(EMPTY_PENDING_BOX)
     }
   }, [open, dispatch])
 
@@ -147,6 +179,43 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
 
   const showOverlay = sliders.rotation === 0
 
+  useEffect(() => {
+    if (!showOverlay) setPending(EMPTY_PENDING_BOX)
+  }, [showOverlay])
+
+  const toNaturalPoint = (event: ReactPointerEvent<HTMLDivElement>): Point => {
+    const rect = container.current?.getBoundingClientRect()
+    const screenX = event.clientX - (rect?.left ?? 0)
+    const screenY = event.clientY - (rect?.top ?? 0)
+    return { x: (screenX - view.pan.x) / view.scale, y: (screenY - view.pan.y) / view.scale }
+  }
+  const onOverlayPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!showOverlay || !event.shiftKey || event.button !== 0) return
+    // Stop ZoomCanvas's own drag-to-pan from starting for this gesture: Shift+drag draws instead.
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    setPending(pressPendingBox(toNaturalPoint(event), natural))
+  }
+  const onOverlayPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (pending.anchor === null) return
+    setPending((prev) => movePendingBox(prev, toNaturalPoint(event), natural))
+  }
+  const onOverlayPointerUp = (): void => {
+    if (pending.anchor === null) return
+    setPending((prev) => releasePendingBox(prev))
+  }
+  const handleClassPick = (classId: number): void => {
+    const rect = pending.rect
+    if (rect === null) return
+    const box = pixelBoundsToBox(
+      { x1: rect.x, y1: rect.y, x2: rect.x + rect.w, y2: rect.y + rect.h },
+      natural,
+      { id: crypto.randomUUID(), classId, confidence: 1, source: 'user' }
+    )
+    onAddBox(box)
+    setPending(EMPTY_PENDING_BOX)
+  }
+
   return (
     <Dialog open={open} onClose={onClose} fullScreen aria-labelledby="recognition-zoom-title">
       <Box
@@ -165,7 +234,21 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             <CloseIcon />
           </IconButton>
         </Box>
-        <Box ref={ref} sx={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        <Box
+          ref={setContainerRef}
+          data-testid="recognition-zoom-overlay"
+          onPointerDownCapture={onOverlayPointerDownCapture}
+          onPointerMove={onOverlayPointerMove}
+          onPointerUp={onOverlayPointerUp}
+          onPointerCancel={onOverlayPointerUp}
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflow: 'hidden',
+            position: 'relative',
+            touchAction: 'none'
+          }}
+        >
           <ZoomCanvas
             image={loaded.image}
             natural={natural}
@@ -179,24 +262,70 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           {showOverlay &&
             boxes.map((box) => {
               const bounds = boxToPixelBounds(box, natural)
+              const color = COLOR_BY_SOURCE[box.source]
+              const name = classNameById[box.classId] ?? `#${box.classId}`
+              const left = view.pan.x + bounds.x1 * view.scale
+              const top = view.pan.y + bounds.y1 * view.scale
               return (
-                <Box
-                  key={box.id}
-                  data-testid="recognition-zoom-box"
-                  onClick={() => onBoxClick(box)}
-                  sx={{
-                    position: 'absolute',
-                    left: view.pan.x + bounds.x1 * view.scale,
-                    top: view.pan.y + bounds.y1 * view.scale,
-                    width: (bounds.x2 - bounds.x1) * view.scale,
-                    height: (bounds.y2 - bounds.y1) * view.scale,
-                    border: '2px solid #facc15',
-                    cursor: 'pointer'
-                  }}
-                />
+                <Fragment key={box.id}>
+                  <Box
+                    data-testid="recognition-zoom-box"
+                    onClick={() => onBoxClick(box)}
+                    sx={{
+                      position: 'absolute',
+                      left,
+                      top,
+                      width: (bounds.x2 - bounds.x1) * view.scale,
+                      height: (bounds.y2 - bounds.y1) * view.scale,
+                      border: `2px solid ${color}`,
+                      cursor: 'pointer'
+                    }}
+                  />
+                  <Typography
+                    onClick={() => onBoxClick(box)}
+                    sx={{
+                      position: 'absolute',
+                      left,
+                      top: top - 18,
+                      bgcolor: color,
+                      color: '#000000',
+                      fontSize: 12,
+                      lineHeight: '16px',
+                      px: 0.5,
+                      borderRadius: 0.5,
+                      cursor: 'pointer',
+                      userSelect: 'none'
+                    }}
+                  >
+                    {name}
+                  </Typography>
+                </Fragment>
               )
             })}
+          {showOverlay && pending.rect !== null && (
+            <Box
+              sx={{
+                position: 'absolute',
+                left: view.pan.x + pending.rect.x * view.scale,
+                top: view.pan.y + pending.rect.y * view.scale,
+                width: pending.rect.w * view.scale,
+                height: pending.rect.h * view.scale,
+                border: '2px dashed #ffffff',
+                pointerEvents: 'none'
+              }}
+            />
+          )}
         </Box>
+        {showOverlay && classes.length > 0 && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 0.5 }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              {pending.rect === null
+                ? 'Shift+drag to draw a box'
+                : 'Pick a class to add the drawn box:'}
+            </Typography>
+            <ClassButtons classes={classes} onPick={handleClassPick} />
+          </Box>
+        )}
         <CropSliders values={sliders} rotationStep={1} onChange={setSliders} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1 }}>
           <Typography

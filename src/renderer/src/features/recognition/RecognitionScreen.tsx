@@ -293,12 +293,17 @@ export default function RecognitionScreen() {
           imageUrl={toMediaUrl(zoomItem.path, { version: zoomItem.version })}
           title={zoomItem.path}
           boxes={zoomItem.manualBoxes ?? []}
+          classes={state.classes}
+          classNameById={namesById}
           onClose={() => setZoomOpen(false)}
           onBoxClick={(box) =>
             setReclassTarget({
               index: activeItemIndex(state.position, state.activePanel),
               boxId: box.id
             })
+          }
+          onAddBox={(box) =>
+            dispatch(boxAdded({ index: activeItemIndex(state.position, state.activePanel), box }))
           }
         />
       )}

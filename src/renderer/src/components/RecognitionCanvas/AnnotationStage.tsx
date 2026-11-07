@@ -10,6 +10,7 @@ import { boxToPixelBounds } from '@shared/core/boxMath'
 import type { FloatRect, Point } from '@shared/core/cropMath'
 import type { Box } from '@shared/domain/recognition'
 import type { Size } from '@shared/domain/geometry'
+import { COLOR_BY_SOURCE } from './boxSelection'
 
 export interface AnnotationStageProps {
   image: HTMLImageElement | null
@@ -27,12 +28,6 @@ export interface AnnotationStageProps {
   onMove: (point: Point) => void
   onRelease: () => void
   onBoxClick?: (box: Box) => void
-}
-
-const COLOR_BY_SOURCE: Readonly<Record<Box['source'], string>> = {
-  file: '#2dd4bf',
-  user: '#facc15',
-  ai: '#f87171'
 }
 
 function boxToView(box: Box, source: Size, scale: number): FloatRect {

@@ -92,6 +92,10 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | *(click an existing box)* | Open the re-class/delete dialog for that box |
 | `F1` | Show this key list in-app |
 
+Inside the **zoom window** (`Ctrl+S`), each box shows its class name, and a plain drag still pans
+the picture. `Shift`+drag there draws a new box instead (click a class button under the picture to
+commit it, same as the main panel); click an existing box to re-class/delete it.
+
 Multiple images can be visible at once (1 panel for a single image, 4 otherwise). Clicking a
 panel makes it the **active** one — tagging keys (`1`-`4`, class keys, `End`, `Shift+S`, draw)
 act on the active panel. **Accept/Ignore/Prev always act on the first (leftmost) panel**,
@@ -172,7 +176,7 @@ version back in.
   in the opened folder or its parent before opening).
 - Reading a `labels/` folder as the source of truth (standard YOLO training layout) isn't
   supported — Recognition only reads a same-folder sidecar `.txt`.
-- The zoom window can re-class/delete existing boxes but can't draw new ones; draw in the main
-  panel instead.
+- The zoom window's overlay (boxes, labels, drawing) is hidden while its preview rotation slider
+  is non-zero; set it back to 0 to see/edit boxes there again.
 - "Hide tags" and the crop dialog's brightness/contrast/rotation sliders are preview-only and
   never saved.

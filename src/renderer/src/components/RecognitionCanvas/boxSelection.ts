@@ -5,6 +5,7 @@
  * existing box is edited only through the class buttons / reclass dialog, never dragged.
  */
 import type { Size } from '@shared/domain/geometry'
+import type { Box } from '@shared/domain/recognition'
 import { rectFromPoints, type FloatRect, type Point } from '@shared/core/cropMath'
 
 export interface PendingBoxModel {
@@ -13,6 +14,13 @@ export interface PendingBoxModel {
 }
 
 export const EMPTY_PENDING_BOX: PendingBoxModel = { anchor: null, rect: null }
+
+/** Box outline/label colour by provenance, shared by `AnnotationStage` and the zoom window. */
+export const COLOR_BY_SOURCE: Readonly<Record<Box['source'], string>> = {
+  file: '#2dd4bf',
+  user: '#facc15',
+  ai: '#f87171'
+}
 
 /** A drag shorter than this (either edge, image pixels) is a click, not a box: discard it. */
 const MIN_EDGE_IMAGE_PX = 2

@@ -126,6 +126,31 @@ test('Ctrl+S opens the zoom window with the real image; Escape closes it', async
   expect(e2e.consoleErrors).toEqual([])
 })
 
+test('Shift+drag in the zoom window draws a box; picking a class adds it', async () => {
+  await e2e.page.getByTestId('item-label').click()
+  await e2e.page.keyboard.press('Control+s')
+  const dialog = e2e.page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+
+  const overlay = dialog.getByTestId('recognition-zoom-overlay')
+  const box = await overlay.boundingBox()
+  if (box === null) throw new Error('recognition-zoom-overlay has no bounding box')
+
+  await e2e.page.keyboard.down('Shift')
+  await e2e.page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
+  await e2e.page.mouse.down()
+  await e2e.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 5 })
+  await e2e.page.mouse.up()
+  await e2e.page.keyboard.up('Shift')
+
+  await dialog.getByRole('button', { name: 'person [Q]' }).click()
+  await expect(dialog.getByTestId('recognition-zoom-box')).toHaveCount(1)
+
+  await e2e.page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  expect(e2e.consoleErrors).toEqual([])
+})
+
 test('Shift+S opens the crop dialog; a real crop shrinks the file on disk and clips its box', async () => {
   const before = await sharp(join(dir, 'p3.jpg')).metadata()
   await e2e.page.getByTestId('item-label').click()
