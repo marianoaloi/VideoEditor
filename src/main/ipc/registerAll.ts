@@ -18,6 +18,7 @@ import { registerHooksIpc } from '../services/hooks/ipc'
 import { registerJobsIpc } from '../services/jobs/ipc'
 import { registerMediaIpc } from '../services/media/ipc'
 import { killAllTranscodes } from '../services/media/transcode'
+import { registerRecognitionIpc } from '../services/recognition/ipc'
 import { registerSessionIpc } from '../services/session/ipc'
 import { registerSettingsIpc } from '../services/settings/ipc'
 import { createMainContext, createSettingsAccess, type MainContext } from './context'
@@ -40,10 +41,12 @@ export function registerServices(ctx: MainContext): { dispose(): void } {
   registerMediaIpc(ctx)
   const jobs = registerJobsIpc(ctx)
   registerHashingIpc(ctx)
+  const recognition = registerRecognitionIpc(ctx)
   return {
     dispose: () => {
       jobs.dispose()
       hooks.dispose()
+      recognition.dispose()
       killAllTranscodes()
     }
   }
