@@ -271,6 +271,13 @@ describe('Recognition screen', () => {
     expect(screen.getByTestId('item-label')).toHaveTextContent('/in/a.png 1/5')
   })
 
+  it('shows a Manual/AI/File box-colour legend next to Auto Review', async () => {
+    await mountAndOpen()
+    expect(screen.getByText('Manual')).toBeVisible()
+    expect(screen.getByText('AI')).toBeVisible()
+    expect(screen.getByText('File')).toBeVisible()
+  })
+
   it('Next accepts the current image and advances', async () => {
     const store = await mountAndOpen()
     press('recognition.next')

@@ -96,6 +96,10 @@ Inside the **zoom window** (`Ctrl+S`), each box shows its class name, and a plai
 the picture. `Shift`+drag there draws a new box instead (click a class button under the picture to
 commit it, same as the main panel); click an existing box to re-class/delete it.
 
+A box's border/label colour says where it came from — the legend next to **Auto Review** spells
+it out: yellow **Manual** (hand-drawn), red **AI** (predicted), teal **File** (loaded from a label
+file on disk).
+
 Multiple images can be visible at once (1 panel for a single image, 4 otherwise). Clicking a
 panel makes it the **active** one — tagging keys (`1`-`4`, class keys, `End`, `Shift+S`, draw)
 act on the active panel. **Accept/Ignore/Prev always act on the first (leftmost) panel**,

@@ -18,6 +18,7 @@ import ClassButtons from '../../components/RecognitionCanvas/ClassButtons'
 import ReclassDialog from '../../components/RecognitionCanvas/ReclassDialog'
 import RecognitionZoomDialog from '../../components/RecognitionCanvas/RecognitionZoomDialog'
 import {
+  COLOR_BY_SOURCE,
   EMPTY_PENDING_BOX,
   movePendingBox,
   pressPendingBox,
@@ -72,6 +73,14 @@ interface ReclassTarget {
   index: number
   boxId: string
 }
+
+/** Legend for a box's border/label colour (`AnnotationStage`'s `COLOR_BY_SOURCE`), in the order
+ * the user reads it: hand-drawn first, then AI-predicted, then loaded from a label file. */
+const SOURCE_LEGEND: ReadonlyArray<{ source: RecognitionBox['source']; label: string }> = [
+  { source: 'user', label: 'Manual' },
+  { source: 'ai', label: 'AI' },
+  { source: 'file', label: 'File' }
+]
 
 export default function RecognitionScreen() {
   const dispatch = useAppDispatch()
@@ -206,6 +215,21 @@ export default function RecognitionScreen() {
           }
           label="Auto Review"
         />
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          {SOURCE_LEGEND.map(({ source, label }) => (
+            <Box key={source} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+              <Box
+                sx={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 0.5,
+                  bgcolor: COLOR_BY_SOURCE[source]
+                }}
+              />
+              <Typography variant="caption">{label}</Typography>
+            </Box>
+          ))}
+        </Box>
       </Box>
       {state.autoReviewStop !== null && (
         <Typography
