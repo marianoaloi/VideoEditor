@@ -4,9 +4,15 @@
  * can be re-classed or deleted, plus drawing a brand-new box.
  *
  * A plain drag still pans (ZoomCanvas's own behaviour); Shift+drag draws a box instead, so the
- * two gestures never fight over the same mouse-down. The overlay (existing boxes, drawing, and
- * labels) is hidden while the preview rotation is non-zero, since its screen position is only
- * simple to compute for the unrotated case.
+ * two gestures never fight over the same mouse-down -- holding Shift also switches the cursor to
+ * a crosshair over the picture, as a hint. The overlay (existing boxes, drawing, and labels) is
+ * hidden while the preview rotation is non-zero, since its screen position is only simple to
+ * compute for the unrotated case.
+ *
+ * The configured class keys work here too, same add/remove-class semantics as the main panel.
+ * A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
+ * `Ctrl+Shift+S`, `+`, `-`, `1`, `F`) does not get bound here -- the fixed key wins, same policy
+ * as the main panel's own collisions -- and a warning banner says why.
  */
 import {
   Fragment,
@@ -67,6 +73,7 @@ export interface RecognitionZoomDialogProps {
   onClose: () => void
   onBoxClick: (box: RecognitionBox) => void
   onAddBox: (box: RecognitionBox) => void
+  onRemoveClass: (classId: number) => void
 }
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
@@ -83,8 +90,18 @@ function centred(width: number, height: number, scale: number, viewport = FALLBA
 /** No `width`/`height` props (unlike `ZoomViewer`): Recognition doesn't track them on the item,
  * so the natural size comes from the loaded `<img>` itself once it decodes. */
 export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps) {
-  const { open, imageUrl, title, boxes, classes, classNameById, onClose, onBoxClick, onAddBox } =
-    props
+  const {
+    open,
+    imageUrl,
+    title,
+    boxes,
+    classes,
+    classNameById,
+    onClose,
+    onBoxClick,
+    onAddBox,
+    onRemoveClass
+  } = props
   const dispatch = useAppDispatch()
   const { ref, size } = useElementSize<HTMLDivElement>()
   const container = useRef<HTMLDivElement | null>(null)
@@ -104,6 +121,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const [view, setView] = useState<View>(() => centred(0, 0, 1))
   const [sliders, setSliders] = useState<SliderValues>(NEUTRAL_SLIDERS)
   const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
+  const [shiftHeld, setShiftHeld] = useState(false)
 
   useEffect(() => {
     if (!open || natural.width === 0) return
@@ -123,6 +141,31 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     }
   }, [open, dispatch])
 
+  // Shift shows a crosshair cursor over the picture as a drawing-mode hint; a window-level
+  // listener (not an element handler) also catches Shift pressed/released while focus is
+  // elsewhere, and losing focus (Alt+Tab, DevTools, ...) can't leave the cursor stuck.
+  useEffect(() => {
+    if (!open) {
+      setShiftHeld(false)
+      return undefined
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Shift') setShiftHeld(true)
+    }
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (event.key === 'Shift') setShiftHeld(false)
+    }
+    const onBlur = (): void => setShiftHeld(false)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [open])
+
   const zoomTo = useCallback(
     (next: number) => {
       const scale = clampZoom(next)
@@ -139,6 +182,21 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     setView(centred(natural.width, natural.height, zoomToFit(natural, viewport), viewport))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [natural.width, natural.height, viewport.width, viewport.height])
+
+  const handleClassPick = (classId: number): void => {
+    const rect = pending.rect
+    if (rect === null) {
+      onRemoveClass(classId)
+      return
+    }
+    const box = pixelBoundsToBox(
+      { x1: rect.x, y1: rect.y, x2: rect.x + rect.w, y2: rect.y + rect.h },
+      natural,
+      { id: crypto.randomUUID(), classId, confidence: 1, source: 'user' }
+    )
+    onAddBox(box)
+    setPending(EMPTY_PENDING_BOX)
+  }
 
   const bindings: KeyBinding[] = [
     {
@@ -175,7 +233,23 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
       run: fit
     }
   ]
-  useKeymap('zoom', bindings, { enabled: open })
+  // This window's own fixed keys win over a configured class key, same policy as the main
+  // panel's `detectKeyCollisions` (spec §7 bug 12): the colliding class keeps its button, just
+  // not its keyboard shortcut here.
+  const zoomBuiltinKeys = new Set(bindings.flatMap((b) => b.keys).map((k) => k.toUpperCase()))
+  const zoomKeyCollisions = classes.filter(
+    (entry) => entry.key !== undefined && zoomBuiltinKeys.has(entry.key.toUpperCase())
+  )
+  const classBindings: KeyBinding[] = classes
+    .filter((entry): entry is ClassEntry & { key: string } => entry.key !== undefined)
+    .filter((entry) => !zoomBuiltinKeys.has(entry.key.toUpperCase()))
+    .map((entry) => ({
+      id: `recognitionZoom.class.${entry.id}`,
+      keys: [entry.key],
+      description: `${entry.class}: add the pending box, or remove the class`,
+      run: () => handleClassPick(entry.id)
+    }))
+  useKeymap('zoom', [...bindings, ...classBindings], { enabled: open })
 
   const showOverlay = sliders.rotation === 0
 
@@ -204,17 +278,6 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     if (pending.anchor === null) return
     setPending((prev) => releasePendingBox(prev))
   }
-  const handleClassPick = (classId: number): void => {
-    const rect = pending.rect
-    if (rect === null) return
-    const box = pixelBoundsToBox(
-      { x1: rect.x, y1: rect.y, x2: rect.x + rect.w, y2: rect.y + rect.h },
-      natural,
-      { id: crypto.randomUUID(), classId, confidence: 1, source: 'user' }
-    )
-    onAddBox(box)
-    setPending(EMPTY_PENDING_BOX)
-  }
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen aria-labelledby="recognition-zoom-title">
@@ -234,6 +297,12 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             <CloseIcon />
           </IconButton>
         </Box>
+        {zoomKeyCollisions.length > 0 && (
+          <Typography color="warning.main" variant="caption" sx={{ px: 2 }}>
+            Class key collision with a zoom-window shortcut:{' '}
+            {zoomKeyCollisions.map((c) => `${c.class} [${c.key}]`).join(', ')}
+          </Typography>
+        )}
         <Box
           ref={setContainerRef}
           data-testid="recognition-zoom-overlay"
@@ -246,7 +315,8 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             minHeight: 0,
             overflow: 'hidden',
             position: 'relative',
-            touchAction: 'none'
+            touchAction: 'none',
+            cursor: showOverlay && (shiftHeld || pending.anchor !== null) ? 'crosshair' : 'default'
           }}
         >
           <ZoomCanvas

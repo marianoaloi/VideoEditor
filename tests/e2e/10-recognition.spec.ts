@@ -151,6 +151,36 @@ test('Shift+drag in the zoom window draws a box; picking a class adds it', async
   expect(e2e.consoleErrors).toEqual([])
 })
 
+test('holding Shift shows a crosshair cursor, and a class key commits the drawn box', async () => {
+  await e2e.page.getByTestId('item-label').click()
+  await e2e.page.keyboard.press('Control+s')
+  const dialog = e2e.page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+
+  const overlay = dialog.getByTestId('recognition-zoom-overlay')
+  await expect(overlay).toHaveCSS('cursor', 'default')
+
+  const box = await overlay.boundingBox()
+  if (box === null) throw new Error('recognition-zoom-overlay has no bounding box')
+
+  await e2e.page.keyboard.down('Shift')
+  await expect(overlay).toHaveCSS('cursor', 'crosshair')
+  await e2e.page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
+  await e2e.page.mouse.down()
+  await e2e.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 5 })
+  await e2e.page.mouse.up()
+  await e2e.page.keyboard.up('Shift') // release before the class key -- held Shift+Q != Q
+  await expect(overlay).toHaveCSS('cursor', 'default')
+
+  await e2e.page.keyboard.press('q') // the configured class key, not a click on its button
+  // +1 over the previous test's box, which is still on this same (not-yet-accepted) image.
+  await expect(dialog.getByTestId('recognition-zoom-box')).toHaveCount(2)
+
+  await e2e.page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  expect(e2e.consoleErrors).toEqual([])
+})
+
 test('Shift+S opens the crop dialog; a real crop shrinks the file on disk and clips its box', async () => {
   const before = await sharp(join(dir, 'p3.jpg')).metadata()
   await e2e.page.getByTestId('item-label').click()

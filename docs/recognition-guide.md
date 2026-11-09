@@ -93,8 +93,12 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | `F1` | Show this key list in-app |
 
 Inside the **zoom window** (`Ctrl+S`), each box shows its class name, and a plain drag still pans
-the picture. `Shift`+drag there draws a new box instead (click a class button under the picture to
-commit it, same as the main panel); click an existing box to re-class/delete it.
+the picture. Holding `Shift` switches the mouse pointer to a crosshair and lets you drag out a new
+box instead; click a class button under the picture, or press its configured key, to commit it
+(same add/remove-class behaviour as the main panel); click an existing box to re-class/delete it.
+A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
+`Ctrl+Shift+S`, `+`, `-`, `1`, `F`) doesn't get a shortcut here — the fixed key wins, and a warning
+banner says so, same policy as a main-panel collision (§2).
 
 A box's border/label colour says where it came from — the legend next to **Auto Review** spells
 it out: yellow **Manual** (hand-drawn), red **AI** (predicted), teal **File** (loaded from a label

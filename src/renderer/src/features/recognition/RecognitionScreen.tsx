@@ -329,6 +329,11 @@ export default function RecognitionScreen() {
           onAddBox={(box) =>
             dispatch(boxAdded({ index: activeItemIndex(state.position, state.activePanel), box }))
           }
+          onRemoveClass={(classId) =>
+            dispatch(
+              classRemoved({ index: activeItemIndex(state.position, state.activePanel), classId })
+            )
+          }
         />
       )}
     </Box>

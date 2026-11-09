@@ -641,6 +641,87 @@ describe('Recognition zoom window (spec §4.9)', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('holding Shift over the picture shows a crosshair cursor; releasing it resets to default', async () => {
+    await mountAndOpen()
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+    expect(getComputedStyle(overlay).cursor).toBe('default')
+
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect(getComputedStyle(overlay).cursor).toBe('crosshair')
+
+    fireEvent.keyUp(window, { key: 'Shift' })
+    expect(getComputedStyle(overlay).cursor).toBe('default')
+  })
+
+  it('a configured class key adds a drawn box in the zoom window, or removes the class with none pending', async () => {
+    const user = userEvent.setup()
+    class FakeZoomImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 200
+      naturalHeight = 150
+      private currentSrc = ''
+      get src(): string {
+        return this.currentSrc
+      }
+      set src(value: string) {
+        this.currentSrc = value
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const store = await mountAndOpen()
+      const [firstPanel] = screen.getAllByTestId('recognition-panel')
+      await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+      await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+
+      press('recognitionZoom.class.1') // "car [W]": adds the pending box as a second, car box
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(2)
+      expect(selectRecognition(store.getState()).items[0].manualBoxes?.[1]).toMatchObject({
+        classId: 1,
+        source: 'user'
+      })
+
+      press('recognitionZoom.class.0') // "person [Q]", nothing pending: removes every person box
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+      expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("warns when a configured class key collides with one of the zoom window's own shortcuts", async () => {
+    handlers['recognition:loadConfig'] = () => ({
+      ok: true,
+      data: { classes: [{ id: 0, class: 'person', key: 'F' }] }
+    })
+    const user = userEvent.setup()
+    const store = createAppStore()
+    render(
+      <Provider store={store}>
+        <RecognitionScreen />
+      </Provider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    expect(within(dialog).getByText(/Class key collision/)).toBeInTheDocument()
+    // The fixed "Fit" shortcut wins: no "recognitionZoom.class.0" binding got registered for it.
+    expect(() => press('recognitionZoom.class.0')).toThrow()
+  })
 })
 
 describe('Recognition tools wired into the UI (Phase 9)', () => {
