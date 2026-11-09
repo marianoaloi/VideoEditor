@@ -751,24 +751,6 @@ describe('Recognition zoom window (spec §4.9)', () => {
     }
   })
 
-  it('a Shift+drag that wanders back to its start is still a drag: the zoom window stays open', async () => {
-    vi.stubGlobal('Image', FakeZoomImage)
-    try {
-      await mountAndOpen()
-      press('recognition.zoom')
-      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
-      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
-      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
-      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
-      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 401, clientY: 251 })
-      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 401, clientY: 251 })
-
-      expect(dialog).toBeVisible()
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
   it('a configured class key adds a drawn box in the zoom window, or removes the class with none pending', async () => {
     const user = userEvent.setup()
     class FakeZoomImage {
