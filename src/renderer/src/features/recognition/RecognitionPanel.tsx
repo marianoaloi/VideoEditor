@@ -23,6 +23,8 @@ export interface RecognitionPanelProps {
   onMove: (index: number, point: Point) => void
   onRelease: (index: number) => void
   onBoxClick: (index: number, box: RecognitionBox) => void
+  /** Shift+click on the image: open it in the zoom window. */
+  onShiftPress: (index: number) => void
 }
 
 export default function RecognitionPanel(props: RecognitionPanelProps) {
@@ -37,7 +39,8 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
     onPress,
     onMove,
     onRelease,
-    onBoxClick
+    onBoxClick,
+    onShiftPress
   } = props
   const { ref, size } = useElementSize<HTMLDivElement>()
   const { image } = useLoadedImage(toMediaUrl(item.path, { version: item.version }))
@@ -77,6 +80,7 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
           onMove={(point) => onMove(index, point)}
           onRelease={() => onRelease(index)}
           onBoxClick={(box) => onBoxClick(index, box)}
+          onShiftPress={() => onShiftPress(index)}
         />
       )}
     </Box>

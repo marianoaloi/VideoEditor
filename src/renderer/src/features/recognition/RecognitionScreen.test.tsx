@@ -30,6 +30,7 @@ interface PanelStubProps {
   onMove: (index: number, point: { x: number; y: number }) => void
   onRelease: (index: number) => void
   onBoxClick: (index: number, box: Box) => void
+  onShiftPress: (index: number) => void
 }
 
 // jsdom never resolves an <img> load; stub the measurement so crop tests don't hang.
@@ -86,6 +87,9 @@ vi.mock('./RecognitionPanel', () => ({
         }}
       >
         click-first-box
+      </button>
+      <button type="button" onClick={() => props.onShiftPress(props.index)}>
+        shift-press
       </button>
     </div>
   )
@@ -245,6 +249,21 @@ async function mountAndOpen() {
   await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
   await screen.findByRole('button', { name: 'person [Q]' })
   return store
+}
+
+class FakeZoomImage {
+  onload: (() => void) | null = null
+  onerror: (() => void) | null = null
+  naturalWidth = 200
+  naturalHeight = 150
+  private currentSrc = ''
+  get src(): string {
+    return this.currentSrc
+  }
+  set src(value: string) {
+    this.currentSrc = value
+    this.onload?.()
+  }
 }
 
 function press(id: string): void {
@@ -629,6 +648,7 @@ describe('Recognition zoom window (spec §4.9)', () => {
       fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
       fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
       fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+      expect(dialog).toBeVisible() // a real drag must not be treated as a Shift click
 
       await user.click(within(dialog).getByRole('button', { name: 'person [Q]' }))
 
@@ -654,6 +674,99 @@ describe('Recognition zoom window (spec §4.9)', () => {
 
     fireEvent.keyUp(window, { key: 'Shift' })
     expect(getComputedStyle(overlay).cursor).toBe('default')
+  })
+
+  it('Shift alone (no mouse move) puts the crosshair on the overlay, canvas and boxes', async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+    const canvas = within(dialog).getByLabelText('Zoomed picture')
+    const zoomBox = within(dialog).getByTestId('recognition-zoom-box')
+    expect(canvas.style.cursor).toBe('grab')
+    expect(getComputedStyle(zoomBox).cursor).toBe('pointer')
+
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect(getComputedStyle(overlay).cursor).toBe('crosshair')
+    expect(canvas.style.cursor).toBe('crosshair')
+    expect(getComputedStyle(zoomBox).cursor).toBe('crosshair')
+
+    fireEvent.keyUp(window, { key: 'Shift' })
+    expect(getComputedStyle(overlay).cursor).toBe('default')
+    expect(canvas.style.cursor).toBe('grab')
+    expect(getComputedStyle(zoomBox).cursor).toBe('pointer')
+  })
+
+  it('Shift+press on a panel image makes that panel active and opens the zoom window on it', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const panels = screen.getAllByTestId('recognition-panel')
+    await user.click(within(panels[1]).getByRole('button', { name: 'shift-press' }))
+
+    const dialog = await screen.findByRole('dialog', { name: '/in/b.png' })
+    expect(dialog).toBeVisible()
+    // Opening the zoom window must not start drawing a box.
+    expect(selectRecognition(store.getState()).items[1].manualBoxes).toHaveLength(0)
+    expect(within(dialog).queryAllByTestId('recognition-zoom-box')).toHaveLength(0)
+  })
+
+  it('a Shift+drag that wanders back to its start does not close the zoom window', async () => {
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const store = await mountAndOpen()
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      const shift = { shiftKey: true, button: 0 }
+      fireEvent.pointerDown(overlay, { ...shift, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { ...shift, clientX: 450, clientY: 300 })
+      fireEvent.pointerMove(overlay, { ...shift, clientX: 401, clientY: 251 })
+      fireEvent.pointerUp(overlay, { ...shift, clientX: 401, clientY: 251 })
+
+      expect(dialog).toBeVisible()
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a Shift press released in place (within 4 px) closes the zoom window', async () => {
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const store = await mountAndOpen()
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+
+      await waitFor(() => expect(dialog).not.toBeVisible())
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('a Shift+drag that wanders back to its start is still a drag: the zoom window stays open', async () => {
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      await mountAndOpen()
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 401, clientY: 251 })
+      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 401, clientY: 251 })
+
+      expect(dialog).toBeVisible()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('a configured class key adds a drawn box in the zoom window, or removes the class with none pending', async () => {

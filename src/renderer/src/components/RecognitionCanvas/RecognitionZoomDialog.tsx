@@ -4,10 +4,12 @@
  * can be re-classed or deleted, plus drawing a brand-new box.
  *
  * A plain drag still pans (ZoomCanvas's own behaviour); Shift+drag draws a box instead, so the
- * two gestures never fight over the same mouse-down -- holding Shift also switches the cursor to
- * a crosshair over the picture, as a hint. The overlay (existing boxes, drawing, and labels) is
- * hidden while the preview rotation is non-zero, since its screen position is only simple to
- * compute for the unrotated case.
+ * two gestures never fight over the same mouse-down -- holding Shift (even without moving the
+ * mouse) switches the cursor to a crosshair over the picture, as a hint. A Shift+click without
+ * dragging closes the window: every edit made here is already dispatched to the store, so
+ * closing is saving. The overlay (existing boxes, drawing, and labels) is hidden while the
+ * preview rotation is non-zero, since its screen position is only simple to compute for the
+ * unrotated case.
  *
  * The configured class keys work here too, same add/remove-class semantics as the main panel.
  * A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
@@ -78,6 +80,13 @@ export interface RecognitionZoomDialogProps {
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
 
+/** A Shift press released within this many screen pixels is a click (save and close), not a draw. */
+const CLICK_SLOP_PX = 4
+
+function distance(event: { clientX: number; clientY: number }, from: { x: number; y: number }) {
+  return Math.hypot(event.clientX - from.x, event.clientY - from.y)
+}
+
 interface View {
   scale: number
   pan: Pan
@@ -122,6 +131,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const [sliders, setSliders] = useState<SliderValues>(NEUTRAL_SLIDERS)
   const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
   const [shiftHeld, setShiftHeld] = useState(false)
+  const pressAt = useRef<{ x: number; y: number; moved: boolean } | null>(null)
 
   useEffect(() => {
     if (!open || natural.width === 0) return
@@ -138,6 +148,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     return () => {
       dispatch(modalClosed('zoom'))
       setPending(EMPTY_PENDING_BOX)
+      pressAt.current = null
     }
   }, [open, dispatch])
 
@@ -263,20 +274,40 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     const screenY = event.clientY - (rect?.top ?? 0)
     return { x: (screenX - view.pan.x) / view.scale, y: (screenY - view.pan.y) / view.scale }
   }
+  const drawMode = showOverlay && (shiftHeld || pending.anchor !== null)
+
   const onOverlayPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (!showOverlay || !event.shiftKey || event.button !== 0) return
     // Stop ZoomCanvas's own drag-to-pan from starting for this gesture: Shift+drag draws instead.
     event.stopPropagation()
     event.currentTarget.setPointerCapture?.(event.pointerId)
+    pressAt.current = { x: event.clientX, y: event.clientY, moved: false }
     setPending(pressPendingBox(toNaturalPoint(event), natural))
   }
   const onOverlayPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    // The window may have opened with Shift already held (Shift+click in the main panel), before
+    // the keydown listener existed.
+    setShiftHeld(event.shiftKey)
+    const press = pressAt.current
+    // A drag that wanders back near its start is still a drag, not a click.
+    if (press !== null && distance(event, press) >= CLICK_SLOP_PX) press.moved = true
     if (pending.anchor === null) return
     setPending((prev) => movePendingBox(prev, toNaturalPoint(event), natural))
   }
-  const onOverlayPointerUp = (): void => {
+  const finishDraw = (): void => {
+    pressAt.current = null
     if (pending.anchor === null) return
     setPending((prev) => releasePendingBox(prev))
+  }
+  const onOverlayPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const press = pressAt.current
+    if (press !== null && !press.moved && distance(event, press) < CLICK_SLOP_PX) {
+      pressAt.current = null
+      setPending(EMPTY_PENDING_BOX)
+      onClose()
+      return
+    }
+    finishDraw()
   }
 
   return (
@@ -309,14 +340,14 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           onPointerDownCapture={onOverlayPointerDownCapture}
           onPointerMove={onOverlayPointerMove}
           onPointerUp={onOverlayPointerUp}
-          onPointerCancel={onOverlayPointerUp}
+          onPointerCancel={finishDraw}
           sx={{
             flex: 1,
             minHeight: 0,
             overflow: 'hidden',
             position: 'relative',
             touchAction: 'none',
-            cursor: showOverlay && (shiftHeld || pending.anchor !== null) ? 'crosshair' : 'default'
+            cursor: drawMode ? 'crosshair' : 'default'
           }}
         >
           <ZoomCanvas
@@ -328,6 +359,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             rotation={sliders.rotation}
             adjust={{ bright: sliders.brightness / 255, contrast: sliders.contrast / 100 }}
             onView={(scale, pan) => setView({ scale, pan })}
+            cursor={drawMode ? 'crosshair' : 'grab'}
           />
           {showOverlay &&
             boxes.map((box) => {
@@ -348,7 +380,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
                       width: (bounds.x2 - bounds.x1) * view.scale,
                       height: (bounds.y2 - bounds.y1) * view.scale,
                       border: `2px solid ${color}`,
-                      cursor: 'pointer'
+                      cursor: drawMode ? 'crosshair' : 'pointer'
                     }}
                   />
                   <Typography
@@ -363,7 +395,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
                       lineHeight: '16px',
                       px: 0.5,
                       borderRadius: 0.5,
-                      cursor: 'pointer',
+                      cursor: drawMode ? 'crosshair' : 'pointer',
                       userSelect: 'none'
                     }}
                   >
@@ -390,7 +422,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 0.5 }}>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {pending.rect === null
-                ? 'Shift+drag to draw a box'
+                ? 'Shift+drag to draw a box · Shift+click to save and close'
                 : 'Pick a class to add the drawn box:'}
             </Typography>
             <ClassButtons classes={classes} onPick={handleClassPick} />

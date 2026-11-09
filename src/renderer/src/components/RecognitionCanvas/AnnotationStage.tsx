@@ -28,6 +28,8 @@ export interface AnnotationStageProps {
   onMove: (point: Point) => void
   onRelease: () => void
   onBoxClick?: (box: Box) => void
+  /** A Shift+press on the image: replaces drawing for that gesture when set. */
+  onShiftPress?: () => void
 }
 
 function boxToView(box: Box, source: Size, scale: number): FloatRect {
@@ -52,7 +54,8 @@ export default function AnnotationStage(props: AnnotationStageProps) {
     onPress,
     onMove,
     onRelease,
-    onBoxClick
+    onBoxClick,
+    onShiftPress
   } = props
   const wrapper = useRef<HTMLDivElement>(null)
   const view: Size = {
@@ -69,6 +72,10 @@ export default function AnnotationStage(props: AnnotationStageProps) {
   }
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return
+    if (event.shiftKey && onShiftPress !== undefined) {
+      onShiftPress()
+      return
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     onPress(toPoint(event))
   }

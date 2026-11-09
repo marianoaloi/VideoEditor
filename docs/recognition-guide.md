@@ -90,12 +90,16 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | *your class key* | With a box just drawn: add it with that class. With nothing drawn: remove every box of that class from the active image |
 | *(drag on the image)* | Draw a box (click a class button/key afterward to commit it, or it's discarded) |
 | *(click an existing box)* | Open the re-class/delete dialog for that box |
+| `Shift`+*click on the image* | Open that image in the zoom window |
 | `F1` | Show this key list in-app |
 
-Inside the **zoom window** (`Ctrl+S`), each box shows its class name, and a plain drag still pans
-the picture. Holding `Shift` switches the mouse pointer to a crosshair and lets you drag out a new
-box instead; click a class button under the picture, or press its configured key, to commit it
-(same add/remove-class behaviour as the main panel); click an existing box to re-class/delete it.
+Inside the **zoom window** (`Ctrl+S`, or `Shift`+click on an image), each box shows its class name,
+and a plain drag still pans the picture. Holding `Shift` — even without moving the mouse —
+switches the pointer to a crosshair; `Shift`+drag then draws a new box instead of panning. Click a
+class button under the picture, or press its configured key, to commit it (same add/remove-class
+behaviour as the main panel); click an existing box to re-class/delete it. A `Shift`+click (no
+drag) saves and closes the zoom window — every change made there is already applied, so closing
+keeps it; only a drawn box you haven't given a class yet is dropped.
 A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
 `Ctrl+Shift+S`, `+`, `-`, `1`, `F`) doesn't get a shortcut here — the fixed key wins, and a warning
 banner says so, same policy as a main-panel collision (§2).

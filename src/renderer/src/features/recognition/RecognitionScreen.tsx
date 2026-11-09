@@ -126,6 +126,10 @@ export default function RecognitionScreen() {
   const handleBoxClick = (index: number, box: RecognitionBox): void => {
     setReclassTarget({ index, boxId: box.id })
   }
+  const handleShiftPress = (index: number): void => {
+    handleActivate(index)
+    setZoomOpen(true)
+  }
 
   const handleClassPick = (classId: number): void => {
     const index = activeItemIndex(state.position, state.activePanel)
@@ -261,6 +265,7 @@ export default function RecognitionScreen() {
             onMove={handleMove}
             onRelease={handleRelease}
             onBoxClick={handleBoxClick}
+            onShiftPress={handleShiftPress}
           />
         ))}
       </Box>
