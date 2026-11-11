@@ -1,5 +1,6 @@
 /** One panel of the strip: loads the image, fits it to the panel, hosts the annotation canvas. */
 import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
 import type { Point } from '@shared/core/cropMath'
 import { fitScale } from '@shared/core/cropMath'
 import type { Size } from '@shared/domain/geometry'
@@ -47,6 +48,16 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
   const source: Size = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 }
   const scale = size === null || source.width === 0 ? 1 : fitScale(source, size)
 
+  // Counted from every manual box regardless of the hide-tags toggle, so the summary still helps
+  // spot a wrong class even while the on-canvas labels are hidden.
+  const classCounts = new Map<number, number>()
+  for (const box of item.manualBoxes ?? []) {
+    classCounts.set(box.classId, (classCounts.get(box.classId) ?? 0) + 1)
+  }
+  const classCountEntries = Array.from(classCounts.entries())
+    .map(([classId, count]) => ({ classId, name: classNameById[classId] ?? `#${classId}`, count }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
   return (
     <Box
       ref={ref}
@@ -65,23 +76,55 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
       }}
     >
       {image !== null && source.width > 0 && (
-        <AnnotationStage
-          image={image}
-          source={source}
-          scale={scale}
-          boxes={hideTags ? [] : (item.manualBoxes ?? [])}
-          classNameById={classNameById}
-          deleted={item.deleted}
-          pending={active ? pending.rect : null}
-          onPress={(point) => {
-            onActivate(index, source)
-            onPress(index, point, source)
-          }}
-          onMove={(point) => onMove(index, point)}
-          onRelease={() => onRelease(index)}
-          onBoxClick={(box) => onBoxClick(index, box)}
-          onShiftPress={() => onShiftPress(index)}
-        />
+        <Box sx={{ position: 'relative', display: 'inline-block' }}>
+          <AnnotationStage
+            image={image}
+            source={source}
+            scale={scale}
+            boxes={hideTags ? [] : (item.manualBoxes ?? [])}
+            classNameById={classNameById}
+            deleted={item.deleted}
+            pending={active ? pending.rect : null}
+            onPress={(point) => {
+              onActivate(index, source)
+              onPress(index, point, source)
+            }}
+            onMove={(point) => onMove(index, point)}
+            onRelease={() => onRelease(index)}
+            onBoxClick={(box) => onBoxClick(index, box)}
+            onShiftPress={() => onShiftPress(index)}
+          />
+          {classCountEntries.length > 0 && (
+            <Box
+              data-testid="recognition-class-count-bar"
+              sx={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                display: 'flex',
+                justifyContent: 'center',
+                flexWrap: 'wrap',
+                gap: 1,
+                bgcolor: 'rgba(0, 0, 0, 0.65)',
+                py: 0.25,
+                px: 0.5,
+                pointerEvents: 'none'
+              }}
+            >
+              {classCountEntries.map((entry) => (
+                <Typography
+                  key={entry.classId}
+                  data-testid="recognition-class-count-item"
+                  component="span"
+                  sx={{ fontSize: 12, color: '#ffffff', whiteSpace: 'nowrap' }}
+                >
+                  {entry.name}: {entry.count}
+                </Typography>
+              ))}
+            </Box>
+          )}
+        </Box>
       )}
     </Box>
   )
