@@ -339,6 +339,21 @@ export default function RecognitionScreen() {
               classRemoved({ index: activeItemIndex(state.position, state.activePanel), classId })
             )
           }
+          onReclassClass={(classId, newClassId) => {
+            const boxIds = (zoomItem.manualBoxes ?? [])
+              .filter((box) => box.classId === classId)
+              .map((box) => box.id)
+            dispatch(
+              boxesReclassed({
+                index: activeItemIndex(state.position, state.activePanel),
+                boxIds,
+                classId: newClassId
+              })
+            )
+          }}
+          onRemoveBox={(boxId) =>
+            dispatch(boxRemoved({ index: activeItemIndex(state.position, state.activePanel), boxId }))
+          }
         />
       )}
     </Box>

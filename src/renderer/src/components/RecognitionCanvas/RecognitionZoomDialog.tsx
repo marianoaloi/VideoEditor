@@ -15,9 +15,11 @@
  * A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
  * `Ctrl+Shift+S`, `+`, `-`, `1`, `F`) does not get bound here -- the fixed key wins, same policy
  * as the main panel's own collisions -- and a warning banner says why.
+ *
+ * A floating panel (`ZoomClassPanel`) on the right lets re-classing/deleting act on a whole class
+ * or on a single box within it -- see that file for the hover/click/Shift+click details.
  */
 import {
-  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -32,7 +34,7 @@ import IconButton from '@mui/material/IconButton'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import { NEUTRAL_SLIDERS, type SliderValues } from '@shared/core/adjustments'
-import { boxToPixelBounds, pixelBoundsToBox } from '@shared/core/boxMath'
+import { pixelBoundsToBox } from '@shared/core/boxMath'
 import type { Point } from '@shared/core/cropMath'
 import {
   ZOOM_SLIDER_MAX,
@@ -53,8 +55,10 @@ import { modalClosed, modalOpened } from '../../app/keymap/keymapSlice'
 import type { KeyBinding } from '../../app/keymap/types'
 import { useKeymap } from '../../app/keymap/useKeymap'
 import ClassButtons from './ClassButtons'
+import ReclassDialog from './ReclassDialog'
+import ZoomBoxOverlay from './ZoomBoxOverlay'
+import ZoomClassPanel from './ZoomClassPanel'
 import {
-  COLOR_BY_SOURCE,
   EMPTY_PENDING_BOX,
   movePendingBox,
   pressPendingBox,
@@ -76,6 +80,8 @@ export interface RecognitionZoomDialogProps {
   onBoxClick: (box: RecognitionBox) => void
   onAddBox: (box: RecognitionBox) => void
   onRemoveClass: (classId: number) => void
+  onReclassClass: (classId: number, newClassId: number) => void
+  onRemoveBox: (boxId: string) => void
 }
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
@@ -109,7 +115,9 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     onClose,
     onBoxClick,
     onAddBox,
-    onRemoveClass
+    onRemoveClass,
+    onReclassClass,
+    onRemoveBox
   } = props
   const dispatch = useAppDispatch()
   const { ref, size } = useElementSize<HTMLDivElement>()
@@ -131,6 +139,9 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const [sliders, setSliders] = useState<SliderValues>(NEUTRAL_SLIDERS)
   const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)
   const [shiftHeld, setShiftHeld] = useState(false)
+  const [hoveredClassId, setHoveredClassId] = useState<number | null>(null)
+  const [hoveredBoxId, setHoveredBoxId] = useState<string | null>(null)
+  const [reclassClassId, setReclassClassId] = useState<number | null>(null)
   const pressAt = useRef<{ x: number; y: number; moved: boolean } | null>(null)
 
   useEffect(() => {
@@ -138,6 +149,9 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     setView(centred(natural.width, natural.height, 1, viewport))
     setSliders(NEUTRAL_SLIDERS)
     setPending(EMPTY_PENDING_BOX)
+    setHoveredClassId(null)
+    setHoveredBoxId(null)
+    setReclassClassId(null)
     // Reset only when another picture is opened/decoded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, imageUrl, natural.width, natural.height])
@@ -148,6 +162,9 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     return () => {
       dispatch(modalClosed('zoom'))
       setPending(EMPTY_PENDING_BOX)
+      setHoveredClassId(null)
+      setHoveredBoxId(null)
+      setReclassClassId(null)
       pressAt.current = null
     }
   }, [open, dispatch])
@@ -207,6 +224,22 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     )
     onAddBox(box)
     setPending(EMPTY_PENDING_BOX)
+  }
+
+  const handleClassItemClick = (classId: number, shiftKey: boolean): void => {
+    if (shiftKey) {
+      onRemoveClass(classId)
+      return
+    }
+    setReclassClassId(classId)
+  }
+
+  const handleBoxItemClick = (box: RecognitionBox, shiftKey: boolean): void => {
+    if (shiftKey) {
+      onRemoveBox(box.id)
+      return
+    }
+    onBoxClick(box)
   }
 
   const bindings: KeyBinding[] = [
@@ -334,87 +367,68 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             {zoomKeyCollisions.map((c) => `${c.class} [${c.key}]`).join(', ')}
           </Typography>
         )}
-        <Box
-          ref={setContainerRef}
-          data-testid="recognition-zoom-overlay"
-          onPointerDownCapture={onOverlayPointerDownCapture}
-          onPointerMove={onOverlayPointerMove}
-          onPointerUp={onOverlayPointerUp}
-          onPointerCancel={finishDraw}
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            overflow: 'hidden',
-            position: 'relative',
-            touchAction: 'none',
-            cursor: drawMode ? 'crosshair' : 'default'
-          }}
-        >
-          <ZoomCanvas
-            image={loaded.image}
-            natural={natural}
-            viewport={viewport}
-            scale={view.scale}
-            pan={view.pan}
-            rotation={sliders.rotation}
-            adjust={{ bright: sliders.brightness / 255, contrast: sliders.contrast / 100 }}
-            onView={(scale, pan) => setView({ scale, pan })}
-            cursor={drawMode ? 'crosshair' : 'grab'}
-          />
-          {showOverlay &&
-            boxes.map((box) => {
-              const bounds = boxToPixelBounds(box, natural)
-              const color = COLOR_BY_SOURCE[box.source]
-              const name = classNameById[box.classId] ?? `#${box.classId}`
-              const left = view.pan.x + bounds.x1 * view.scale
-              const top = view.pan.y + bounds.y1 * view.scale
-              return (
-                <Fragment key={box.id}>
-                  <Box
-                    data-testid="recognition-zoom-box"
-                    onClick={() => onBoxClick(box)}
-                    sx={{
-                      position: 'absolute',
-                      left,
-                      top,
-                      width: (bounds.x2 - bounds.x1) * view.scale,
-                      height: (bounds.y2 - bounds.y1) * view.scale,
-                      border: `2px solid ${color}`,
-                      cursor: drawMode ? 'crosshair' : 'pointer'
-                    }}
-                  />
-                  <Typography
-                    onClick={() => onBoxClick(box)}
-                    sx={{
-                      position: 'absolute',
-                      left,
-                      top: top - 18,
-                      bgcolor: color,
-                      color: '#000000',
-                      fontSize: 12,
-                      lineHeight: '16px',
-                      px: 0.5,
-                      borderRadius: 0.5,
-                      cursor: drawMode ? 'crosshair' : 'pointer',
-                      userSelect: 'none'
-                    }}
-                  >
-                    {name}
-                  </Typography>
-                </Fragment>
-              )
-            })}
-          {showOverlay && pending.rect !== null && (
-            <Box
-              sx={{
-                position: 'absolute',
-                left: view.pan.x + pending.rect.x * view.scale,
-                top: view.pan.y + pending.rect.y * view.scale,
-                width: pending.rect.w * view.scale,
-                height: pending.rect.h * view.scale,
-                border: '2px dashed #ffffff',
-                pointerEvents: 'none'
-              }}
+        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <Box
+            ref={setContainerRef}
+            data-testid="recognition-zoom-overlay"
+            onPointerDownCapture={onOverlayPointerDownCapture}
+            onPointerMove={onOverlayPointerMove}
+            onPointerUp={onOverlayPointerUp}
+            onPointerCancel={finishDraw}
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              overflow: 'hidden',
+              touchAction: 'none',
+              cursor: drawMode ? 'crosshair' : 'default'
+            }}
+          >
+            <ZoomCanvas
+              image={loaded.image}
+              natural={natural}
+              viewport={viewport}
+              scale={view.scale}
+              pan={view.pan}
+              rotation={sliders.rotation}
+              adjust={{ bright: sliders.brightness / 255, contrast: sliders.contrast / 100 }}
+              onView={(scale, pan) => setView({ scale, pan })}
+              cursor={drawMode ? 'crosshair' : 'grab'}
+            />
+            {showOverlay && (
+              <ZoomBoxOverlay
+                boxes={boxes}
+                natural={natural}
+                pan={view.pan}
+                scale={view.scale}
+                classNameById={classNameById}
+                hoveredClassId={hoveredClassId}
+                hoveredBoxId={hoveredBoxId}
+                drawMode={drawMode}
+                onBoxClick={onBoxClick}
+              />
+            )}
+            {showOverlay && pending.rect !== null && (
+              <Box
+                sx={{
+                  position: 'absolute',
+                  left: view.pan.x + pending.rect.x * view.scale,
+                  top: view.pan.y + pending.rect.y * view.scale,
+                  width: pending.rect.w * view.scale,
+                  height: pending.rect.h * view.scale,
+                  border: '2px dashed #ffffff',
+                  pointerEvents: 'none'
+                }}
+              />
+            )}
+          </Box>
+          {showOverlay && (
+            <ZoomClassPanel
+              boxes={boxes}
+              classes={classes}
+              onHoverGroup={setHoveredClassId}
+              onHoverBox={setHoveredBoxId}
+              onPickGroup={handleClassItemClick}
+              onPickBox={handleBoxItemClick}
             />
           )}
         </Box>
@@ -466,6 +480,19 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           </Button>
         </Box>
       </Box>
+      <ReclassDialog
+        open={reclassClassId !== null}
+        classes={classes}
+        onPick={(newClassId) => {
+          if (reclassClassId !== null) onReclassClass(reclassClassId, newClassId)
+          setReclassClassId(null)
+        }}
+        onDelete={() => {
+          if (reclassClassId !== null) onRemoveClass(reclassClassId)
+          setReclassClassId(null)
+        }}
+        onCancel={() => setReclassClassId(null)}
+      />
     </Dialog>
   )
 }

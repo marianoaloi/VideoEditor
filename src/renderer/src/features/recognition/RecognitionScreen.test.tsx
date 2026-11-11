@@ -618,7 +618,7 @@ describe('Recognition zoom window (spec §4.9)', () => {
 
     press('recognition.zoom')
     const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
-    expect(within(dialog).getByText('person')).toBeVisible()
+    expect(within(dialog).getByTestId('recognition-zoom-box-label')).toHaveTextContent('person')
   })
 
   it('Shift+drag draws a box in the zoom window; picking a class adds it', async () => {
@@ -816,6 +816,127 @@ describe('Recognition zoom window (spec §4.9)', () => {
     expect(within(dialog).getByText(/Class key collision/)).toBeInTheDocument()
     // The fixed "Fit" shortcut wins: no "recognitionZoom.class.0" binding got registered for it.
     expect(() => press('recognitionZoom.class.0')).toThrow()
+  })
+
+  it('a class panel lists this image\'s classes alphabetically; hovering highlights its boxes', async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'car [W]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const panel = within(dialog).getByTestId('recognition-zoom-class-panel')
+    const items = within(panel).getAllByTestId('recognition-zoom-class-item')
+    const names = within(panel).getAllByTestId('recognition-zoom-class-name')
+    expect(names.map((el) => el.textContent)).toEqual(['car', 'person'])
+
+    const [personBox, carBox] = within(dialog).getAllByTestId('recognition-zoom-box')
+    expect(getComputedStyle(carBox).backgroundColor).not.toBe('rgb(255, 255, 255)')
+    await user.hover(items[0]) // "car"
+    expect(getComputedStyle(carBox).backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(getComputedStyle(personBox).backgroundColor).not.toBe('rgb(255, 255, 255)')
+  })
+
+  it('clicking a class panel entry re-classes every box of that class in this image', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'car [W]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const panel = within(dialog).getByTestId('recognition-zoom-class-panel')
+    const personItem = within(panel).getAllByTestId('recognition-zoom-class-item')[1]
+    expect(within(personItem).getByTestId('recognition-zoom-class-name')).toHaveTextContent(
+      'person'
+    )
+    await user.click(personItem)
+
+    const reclassDialog = await screen.findByRole('dialog', { name: 'Re-class box' })
+    await user.click(within(reclassDialog).getByRole('button', { name: 'car [W]' }))
+
+    const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(boxes).toHaveLength(2)
+    expect(boxes?.every((box) => box.classId === 1)).toBe(true)
+  })
+
+  it('Shift+clicking a class panel entry deletes every box of that class in this image', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'car [W]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const panel = within(dialog).getByTestId('recognition-zoom-class-panel')
+    const personItem = within(panel).getAllByTestId('recognition-zoom-class-item')[1]
+    fireEvent.click(personItem, { shiftKey: true })
+
+    expect(screen.queryByRole('dialog', { name: 'Re-class box' })).not.toBeInTheDocument()
+    const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(boxes).toHaveLength(1)
+    expect(boxes?.[0].classId).toBe(1)
+  })
+
+  it('the Re-class box dialog responds to the configured class keys', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'click-first-box' }))
+
+    await screen.findByRole('dialog', { name: 'Re-class box' })
+    press('reclassDialog.class.1') // "car [W]"
+    expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(1)
+  })
+
+  it("a class group's subgroup is expanded by default, and lets re-classing/deleting target a single box", async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    const panel = within(dialog).getByTestId('recognition-zoom-class-panel')
+    const subitems = within(panel).getAllByTestId('recognition-zoom-class-subitem')
+    expect(subitems).toHaveLength(2)
+
+    // Collapsing it hides the subgroup again.
+    await user.click(within(panel).getByRole('button', { name: 'Collapse' }))
+    expect(within(panel).queryAllByTestId('recognition-zoom-class-subitem')).toHaveLength(0)
+    await user.click(within(panel).getByRole('button', { name: 'Expand' }))
+
+    // Shift+click the first box: deletes only that one, leaving the other person box.
+    fireEvent.click(within(panel).getAllByTestId('recognition-zoom-class-subitem')[0], {
+      shiftKey: true
+    })
+    const store1 = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(store1).toHaveLength(1)
+
+    // Clicking the remaining box opens the single-box reclass dialog, not the whole-group one.
+    const refreshedSubitems = within(panel).getAllByTestId('recognition-zoom-class-subitem')
+    await user.click(refreshedSubitems[0])
+    const reclassDialog = await screen.findByRole('dialog', { name: 'Re-class box' })
+    await user.click(within(reclassDialog).getByRole('button', { name: 'car [W]' }))
+
+    const boxes = selectRecognition(store.getState()).items[0].manualBoxes
+    expect(boxes).toHaveLength(1)
+    expect(boxes?.[0].classId).toBe(1)
   })
 })
 
