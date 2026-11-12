@@ -153,7 +153,7 @@ export default function CropDialog(props: CropDialogProps) {
 
   const rotationStep = mode === 'video' ? 90 : 1
   return (
-    <Dialog open={open} onClose={(_, reason) => reason !== 'escapeKeyDown' && onCancel()} maxWidth={false} aria-labelledby="crop-dialog-title">
+    <Dialog open={open} onClose={onCancel} maxWidth={false} aria-labelledby="crop-dialog-title">
       <Box sx={{ width: '92vw', height: '88vh', display: 'flex', flexDirection: 'column' }}>
         <DialogTitle id="crop-dialog-title" sx={{ pb: 1 }}>{title === undefined ? 'Crop' : `Cut ${title}`}</DialogTitle>
         <CropSliders values={sliders} rotationStep={rotationStep} onChange={setSliders} />

@@ -161,6 +161,13 @@ describe('CropDialog (cutter checklist 33-39)', () => {
     expect(props.onCancel).toHaveBeenCalledTimes(1)
   })
 
+  it('the Escape key cancels (MUI handles it and stops the event before the keymap listener)', () => {
+    const { props } = setup()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(props.onCancel).toHaveBeenCalledTimes(1)
+    expect(props.onAccept).not.toHaveBeenCalled()
+  })
+
   it('seeds the band from initial.crop and the sliders from the seed', () => {
     const { props } = setup({
       initial: { crop: { x: 20, y: 10, w: 300, h: 200 }, bright: 0.2, contrast: null, transpose: null }
