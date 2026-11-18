@@ -6,12 +6,9 @@
  */
 import { useCallback, useEffect, useState, type WheelEvent } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import IconButton from '@mui/material/IconButton'
-import Slider from '@mui/material/Slider'
-import Typography from '@mui/material/Typography'
 import { NEUTRAL_SLIDERS, type SliderValues } from '@shared/core/adjustments'
 import {
   ZOOM_SLIDER_MAX,
@@ -33,6 +30,7 @@ import { useKeymap } from '../../app/keymap/useKeymap'
 import CropSliders from '../CropDialog/CropSliders'
 import { useElementSize, useLoadedImage } from '../CropDialog/hooks'
 import ZoomCanvas from './ZoomCanvas'
+import { CanvasBox, FooterRow, HeaderRow, HeaderTitle, RootBox, ZoomLabel, ZoomSlider } from './ZoomViewer.styled'
 import type { ZoomViewerProps } from './types'
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
@@ -104,16 +102,16 @@ export default function ZoomViewer({ open, imageUrl, width, height, title, onClo
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen aria-labelledby="zoom-dialog-title">
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: 'background.default' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 0.5, gap: 1 }}>
-          <Typography id="zoom-dialog-title" variant="subtitle1" noWrap sx={{ flex: 1 }}>
+      <RootBox>
+        <HeaderRow>
+          <HeaderTitle id="zoom-dialog-title" variant="subtitle1" noWrap>
             {title ?? 'Zoom'}
-          </Typography>
+          </HeaderTitle>
           <IconButton aria-label="Close" onClick={onClose} size="small">
             <CloseIcon />
           </IconButton>
-        </Box>
-        <Box ref={ref} sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        </HeaderRow>
+        <CanvasBox ref={ref}>
           <ZoomCanvas
             image={loaded.image}
             natural={natural}
@@ -124,22 +122,20 @@ export default function ZoomViewer({ open, imageUrl, width, height, title, onClo
             adjust={{ bright: sliders.brightness / 255, contrast: sliders.contrast / 100 }}
             onView={(scale, pan) => setView({ scale, pan })}
           />
-        </Box>
+        </CanvasBox>
         <CropSliders values={sliders} rotationStep={1} onChange={setSliders} />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1 }}>
-          <Typography
+        <FooterRow>
+          <ZoomLabel
             component="span"
             data-testid="zoom-label"
             onWheel={onLabelWheel}
             onDoubleClick={() => zoomTo(1)}
-            sx={{ bgcolor: 'secondary.light', color: 'secondary.contrastText', px: 1, borderRadius: 1, minWidth: 90, textAlign: 'center', userSelect: 'none' }}
           >
             {formatZoom(view.scale)}
-          </Typography>
-          <Slider
+          </ZoomLabel>
+          <ZoomSlider
             size="small"
             aria-label="Zoom"
-            sx={{ flex: 1 }}
             min={ZOOM_SLIDER_MIN}
             max={ZOOM_SLIDER_MAX}
             step={5}
@@ -153,8 +149,8 @@ export default function ZoomViewer({ open, imageUrl, width, height, title, onClo
           <Button size="small" onClick={fit}>
             Fit [F]
           </Button>
-        </Box>
-      </Box>
+        </FooterRow>
+      </RootBox>
     </Dialog>
   )
 }

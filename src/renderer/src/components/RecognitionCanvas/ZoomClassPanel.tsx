@@ -13,10 +13,19 @@ import { useState } from 'react'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import Box from '@mui/material/Box'
-import IconButton from '@mui/material/IconButton'
-import Typography from '@mui/material/Typography'
 import type { Box as RecognitionBox, ClassEntry } from '@shared/domain/recognition'
 import { COLOR_BY_SOURCE } from './boxSelection'
+import {
+  BoxLabelText,
+  BoxRow,
+  ClassMetaText,
+  ClassNameText,
+  ClassRow,
+  ExpandToggleButton,
+  PanelRoot,
+  SourceDot,
+  SubgroupContainer
+} from './ZoomClassPanel.styled'
 
 export interface ZoomClassPanelProps {
   boxes: readonly RecognitionBox[]
@@ -55,77 +64,46 @@ export default function ZoomClassPanel({
   if (imageClasses.length === 0) return null
 
   return (
-    <Box
-      data-testid="recognition-zoom-class-panel"
-      sx={{
-        position: 'absolute',
-        top: 8,
-        right: 8,
-        zIndex: 1,
-        maxHeight: 'calc(100% - 16px)',
-        overflowY: 'auto',
-        bgcolor: 'rgba(0, 0, 0, 0.75)',
-        borderRadius: 1,
-        p: 0.5,
-        minWidth: 160
-      }}
-    >
+    <PanelRoot data-testid="recognition-zoom-class-panel">
       {imageClasses.map((entry) => {
         const classBoxes = boxes.filter((box) => box.classId === entry.id)
         const isExpanded = !collapsed.has(entry.id)
         return (
           <Box key={entry.id}>
-            <Box
+            <ClassRow
               data-testid="recognition-zoom-class-item"
               role="button"
               tabIndex={0}
               onMouseEnter={() => onHoverGroup(entry.id)}
               onMouseLeave={() => onHoverGroup(null)}
               onClick={(event) => onPickGroup(entry.id, event.shiftKey)}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                py: 0.25,
-                borderRadius: 0.5,
-                cursor: 'pointer',
-                '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.15)' }
-              }}
             >
-              <IconButton
+              <ExpandToggleButton
                 aria-label={isExpanded ? 'Collapse' : 'Expand'}
                 size="small"
                 onClick={(event) => {
                   event.stopPropagation()
                   toggleExpanded(entry.id)
                 }}
-                sx={{ color: '#ffffff', p: 0.25 }}
               >
                 {isExpanded ? (
                   <ExpandMoreIcon fontSize="small" />
                 ) : (
                   <ChevronRightIcon fontSize="small" />
                 )}
-              </IconButton>
-              <Typography
-                data-testid="recognition-zoom-class-name"
-                component="span"
-                sx={{ fontSize: 13, color: '#ffffff' }}
-              >
+              </ExpandToggleButton>
+              <ClassNameText data-testid="recognition-zoom-class-name" component="span">
                 {entry.class}
-              </Typography>
-              <Typography component="span" sx={{ fontSize: 11, color: 'grey.400', ml: 0.5 }}>
-                ({classBoxes.length})
-              </Typography>
+              </ClassNameText>
+              <ClassMetaText component="span">({classBoxes.length})</ClassMetaText>
               {entry.key !== undefined && (
-                <Typography component="span" sx={{ fontSize: 11, color: 'grey.400', ml: 0.5 }}>
-                  [{entry.key}]
-                </Typography>
+                <ClassMetaText component="span">[{entry.key}]</ClassMetaText>
               )}
-            </Box>
+            </ClassRow>
             {isExpanded && (
-              <Box sx={{ pl: 4 }}>
+              <SubgroupContainer>
                 {classBoxes.map((box, index) => (
-                  <Box
+                  <BoxRow
                     key={box.id}
                     data-testid="recognition-zoom-class-subitem"
                     role="button"
@@ -133,36 +111,16 @@ export default function ZoomClassPanel({
                     onMouseEnter={() => onHoverBox(box.id)}
                     onMouseLeave={() => onHoverBox(null)}
                     onClick={(event) => onPickBox(box, event.shiftKey)}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 0.75,
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: 0.5,
-                      cursor: 'pointer',
-                      '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.15)' }
-                    }}
                   >
-                    <Box
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        bgcolor: COLOR_BY_SOURCE[box.source],
-                        flexShrink: 0
-                      }}
-                    />
-                    <Typography component="span" sx={{ fontSize: 12, color: 'grey.300' }}>
-                      Box {index + 1}
-                    </Typography>
-                  </Box>
+                    <SourceDot $color={COLOR_BY_SOURCE[box.source]} />
+                    <BoxLabelText component="span">Box {index + 1}</BoxLabelText>
+                  </BoxRow>
                 ))}
-              </Box>
+              </SubgroupContainer>
             )}
           </Box>
         )
       })}
-    </Box>
+    </PanelRoot>
   )
 }

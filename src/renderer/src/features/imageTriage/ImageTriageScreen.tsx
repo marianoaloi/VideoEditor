@@ -1,6 +1,5 @@
 /** Image Triage workspace (image-triage.md): strips, status line, keys, timer, crop and zoom. */
 import { useEffect, useMemo, useState, type DragEvent } from 'react'
-import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import { basename, dirname } from '@shared/core/paths'
@@ -17,6 +16,7 @@ import ZoomViewer from '../../components/ZoomViewer/ZoomViewer'
 import ControlsBar from './ControlsBar'
 import ImageTile from './ImageTile'
 import { measureImage } from './imageSize'
+import { HistoryColumn, HistoryGrid, HistoryRow, MainStrip, Root, StatusLine } from './ImageTriageScreen.styled'
 import {
   applyCropResult,
   cropNext,
@@ -29,7 +29,6 @@ import {
 } from './imageTriageThunks'
 import { imageTriageThunks, selectImageTriage, settingsSeeded, timerChanged } from './imageTriageSlice'
 import {
-  ANIMATED_STATUS_COLOR,
   historyItems,
   isAnimatedFormat,
   mainStripItems,
@@ -66,14 +65,14 @@ function useTimer(): void {
 
 function History({ title, items }: { title: string; items: ReturnType<typeof historyItems> }) {
   return (
-    <Box sx={{ flex: 1, minWidth: 0 }} aria-label={`${title} history`}>
+    <HistoryColumn aria-label={`${title} history`}>
       <Typography variant="caption">{title}</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.5, height: 180 }}>
+      <HistoryGrid>
         {items.map((item) => (
           <ImageTile key={item.id} item={item} minHeight={60} />
         ))}
-      </Box>
-    </Box>
+      </HistoryGrid>
+    </HistoryColumn>
   )
 }
 
@@ -142,12 +141,12 @@ export default function ImageTriageScreen() {
   const done = s.sessionId !== null && s.items.length > 0 && current === null
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+    <Root onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
       <ControlsBar />
-      <Box data-testid="status-line" sx={{ px: 1, py: 0.5, whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', ...(current !== null && isAnimatedFormat(current.name) ? { bgcolor: ANIMATED_STATUS_COLOR, color: '#000' } : {}) }}>
+      <StatusLine data-testid="status-line" $animated={current !== null && isAnimatedFormat(current.name)}>
         {s.sessionId === null ? 'Open a folder (or drop one here) to start' : `${status.size}${status.size ? '   ' : ''}${status.path}  ${status.counter}`}
-      </Box>
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', gap: 0.5, p: 0.5 }} aria-label="Main strip">
+      </StatusLine>
+      <MainStrip aria-label="Main strip">
         {strip.map((item, index) => (
           <ImageTile
             key={item.id}
@@ -160,11 +159,11 @@ export default function ImageTriageScreen() {
         {s.status === 'opening' && <Typography>Scanning... {s.scan?.matched ?? 0} images</Typography>}
         {empty && <Typography>No images in this folder.</Typography>}
         {done && <Typography>All {s.items.length} images are decided. B steps back.</Typography>}
-      </Box>
-      <Box sx={{ display: 'flex', gap: 1, p: 0.5 }}>
+      </MainStrip>
+      <HistoryRow>
         <History title={s.leftName} items={left} />
         <History title={s.rightName} items={right} />
-      </Box>
+      </HistoryRow>
       <ConfirmDialog
         open={confirmSend}
         title="Send"
@@ -193,6 +192,6 @@ export default function ImageTriageScreen() {
       {overlay?.kind === 'zoom' && (
         <ZoomViewer open imageUrl={overlay.url} width={overlay.width} height={overlay.height} title={overlay.title} onClose={() => setOverlay(null)} />
       )}
-    </Box>
+    </Root>
   )
 }

@@ -45,6 +45,7 @@ import ZoomViewer from '../../components/ZoomViewer'
 import { updateSettings } from '../settings/settingsSlice'
 import TriageToolbar, { type MenuEntry } from './TriageToolbar'
 import { useFrameDialogs } from './useFrameDialogs'
+import { AnalysisOffLabel, PlayerArea, Root } from './VideoTriageScreen.styled'
 import { useVideoTriageKeys, type TriageKeyActions } from './useVideoTriageKeys'
 import {
   activateItem,
@@ -331,8 +332,7 @@ export default function VideoTriageScreen() {
   const counts = countByStatus(vt)
 
   return (
-    <Box
-      sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, minHeight: '100%' }}
+    <Root
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
@@ -365,10 +365,10 @@ export default function VideoTriageScreen() {
           <Typography variant="body2" noWrap title={item.path} data-testid="item-label">
             {itemLabel(item, vt.items.length, vt.cursor)}
           </Typography>
-          <Box
+          <PlayerArea
             data-testid="player-area"
             onMouseMove={onScrub}
-            sx={{ height: vt.flags.infoVisible ? '45vh' : '75vh', minHeight: 200, bgcolor: '#000' }}
+            $infoVisible={vt.flags.infoVisible}
           >
             {analyse ? (
               <MediaPlayer
@@ -396,9 +396,9 @@ export default function VideoTriageScreen() {
                 onPanChange={zoom.onPanChange}
               />
             ) : (
-              <Typography sx={{ p: 2, color: '#ccc' }}>Video analysis is off</Typography>
+              <AnalysisOffLabel>Video analysis is off</AnalysisOffLabel>
             )}
-          </Box>
+          </PlayerArea>
           <Box onWheel={onWheel}>
             <RangeSlider
               durationMs={maxMs}
@@ -505,6 +505,6 @@ export default function VideoTriageScreen() {
           onClose={frames.closeZoom}
         />
       )}
-    </Box>
+    </Root>
   )
 }

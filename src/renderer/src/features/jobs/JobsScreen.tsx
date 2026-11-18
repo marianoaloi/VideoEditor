@@ -4,11 +4,9 @@
  * and "Clean queue and execute movie".
  */
 import { useEffect, useState } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { call } from '@renderer/app/api'
 import { useAppDispatch, useAppSelector } from '@renderer/app/hooks'
@@ -18,6 +16,7 @@ import type { EnqueueOptionsInput } from '@shared/domain/job'
 import { DEFAULT_SETTINGS } from '@shared/domain/settings'
 import ConfirmDialog from '../settings/ConfirmDialog'
 import DropTable from './DropTable'
+import { CounterText, HeaderStack, OptionsStack, ScreenRoot, StatusLine, ToolbarStack } from './JobsScreen.styled'
 import { cleanAndExecuteMovie, runFolder } from './jobsActions'
 import { countJobs, formatCounter, idsByStatus, isActive, joinPath, lastRunningLine } from './jobsLogic'
 import {
@@ -127,19 +126,19 @@ export default function JobsScreen() {
   ])
 
   return (
-    <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+    <ScreenRoot>
+      <HeaderStack direction="row" spacing={2}>
         <Typography variant="h6" component="h1">
           Jobs
         </Typography>
-        <Typography variant="h6" component="span" aria-label="Queue counter" sx={{ fontFamily: 'monospace' }}>
+        <CounterText variant="h6" component="span" aria-label="Queue counter">
           {counter}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, minWidth: 0 }} aria-label="Latest ffmpeg output">
+        </CounterText>
+        <StatusLine variant="body2" color="text.secondary" noWrap aria-label="Latest ffmpeg output">
           {ffLine}
-        </Typography>
-      </Stack>
-      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        </StatusLine>
+      </HeaderStack>
+      <ToolbarStack direction="row" spacing={1} useFlexGap>
         <Button variant="contained" onClick={pickBatch} title="Ctrl+O">
           Choose folder and process
         </Button>
@@ -167,8 +166,8 @@ export default function JobsScreen() {
         <Button onClick={() => dispatch(jobsRemoved(processedIds))} disabled={processedIds.length === 0}>
           Clear all processed
         </Button>
-      </Stack>
-      <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', columnGap: 2 }} role="group" aria-label="Job options">
+      </ToolbarStack>
+      <OptionsStack direction="row" useFlexGap role="group" aria-label="Job options">
         {OPTION_LABELS.map(({ key, label }) => (
           <FormControlLabel
             key={key}
@@ -181,7 +180,7 @@ export default function JobsScreen() {
             }
           />
         ))}
-      </Stack>
+      </OptionsStack>
       {jobsDir === null ? null : (
         <Typography variant="caption" color="text.secondary">
           Last folder: {jobsDir}
@@ -197,6 +196,6 @@ export default function JobsScreen() {
         onConfirm={runMovie}
         onCancel={() => setConfirmMovie(false)}
       />
-    </Box>
+    </ScreenRoot>
   )
 }

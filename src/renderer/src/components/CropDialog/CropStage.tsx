@@ -8,6 +8,7 @@ import { Group, Image as KonvaImage, Layer, Rect, Stage } from 'react-konva'
 import { displayedSize, type FloatRect, type Point } from '@shared/core/cropMath'
 import type { Size } from '@shared/domain/geometry'
 import { renderAdjusted, type AdjustParams } from './previewCanvas'
+import { StageWrapper } from './CropStage.styled'
 
 export interface CropStageProps {
   image: HTMLImageElement | null
@@ -100,10 +101,10 @@ export default function CropStage(props: CropStageProps) {
   }
 
   return (
-    <div
+    <StageWrapper
       ref={wrapper}
       data-testid="crop-stage"
-      style={{ width: view.width, height: view.height, cursor: 'crosshair', touchAction: 'none' }}
+      style={{ width: view.width, height: view.height }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onRelease}
@@ -126,6 +127,6 @@ export default function CropStage(props: CropStageProps) {
         </Layer>
         {selection !== null && <Overlay rect={selection} scale={scale} view={view} />}
       </Stage>
-    </div>
+    </StageWrapper>
   )
 }

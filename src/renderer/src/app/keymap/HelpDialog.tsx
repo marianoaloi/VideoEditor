@@ -3,9 +3,6 @@
  * While open it owns the `help` modal scope (Escape or F1 close it).
  */
 import { useEffect, useMemo } from 'react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
-import Chip from '@mui/material/Chip'
 import Dialog from '@mui/material/Dialog'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -17,28 +14,29 @@ import Typography from '@mui/material/Typography'
 import type { Binding, KeymapScope } from '@shared/domain/keymap'
 import { useAppDispatch, useAppSelector } from '../hooks'
 import { bindingsFor, relevantConflicts } from './helpModel'
+import { BindingCell, ConflictAlert, KeyChip, SectionBox } from './HelpDialog.styled'
 import { helpToggled, modalClosed, modalOpened } from './keymapSlice'
 import { useKeymap } from './useKeymap'
 
 function ScopeTable({ scope, rows }: { scope: KeymapScope; rows: Binding[] }) {
   return (
-    <Box sx={{ mb: 2 }}>
+    <SectionBox>
       <Typography variant="subtitle2">{scope}</Typography>
       <Table size="small" aria-label={`${scope} shortcuts`}>
         <TableBody>
           {rows.map((binding) => (
             <TableRow key={binding.id}>
-              <TableCell sx={{ whiteSpace: 'nowrap', width: 1 }}>
+              <BindingCell>
                 {binding.keys.map((key) => (
-                  <Chip key={key} label={key} sx={{ mr: 0.5, fontFamily: 'monospace' }} />
+                  <KeyChip key={key} label={key} />
                 ))}
-              </TableCell>
+              </BindingCell>
               <TableCell>{binding.description}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-    </Box>
+    </SectionBox>
   )
 }
 
@@ -69,9 +67,9 @@ export default function HelpDialog() {
       <DialogTitle id="help-title">Keyboard shortcuts</DialogTitle>
       <DialogContent dividers>
         {conflicts.map((conflict) => (
-          <Alert key={`${conflict.scope}:${conflict.chord}`} severity="warning" sx={{ mb: 1 }}>
+          <ConflictAlert key={`${conflict.scope}:${conflict.chord}`} severity="warning">
             {conflict.chord} is bound more than once ({conflict.bindingIds.join(', ')})
-          </Alert>
+          </ConflictAlert>
         ))}
         {scopes.map((scope) => {
           const rows = bindingsFor(bindings, scope)

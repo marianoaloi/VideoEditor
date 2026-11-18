@@ -1,6 +1,4 @@
 /** One panel of the strip: loads the image, fits it to the panel, hosts the annotation canvas. */
-import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import type { Point } from '@shared/core/cropMath'
 import { fitScale } from '@shared/core/cropMath'
 import type { Size } from '@shared/domain/geometry'
@@ -9,6 +7,7 @@ import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import AnnotationStage from '../../components/RecognitionCanvas/AnnotationStage'
 import { useElementSize, useLoadedImage } from '../../components/CropDialog/hooks'
 import type { PendingBoxModel } from '../../components/RecognitionCanvas/boxSelection'
+import { ClassCountBar, ClassCountItem, ImageWrap, PanelFrame } from './RecognitionPanel.styled'
 
 export interface RecognitionPanelProps {
   item: RecognitionItem
@@ -59,24 +58,9 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
     .sort((a, b) => a.name.localeCompare(b.name))
 
   return (
-    <Box
-      ref={ref}
-      data-testid="recognition-panel"
-      sx={{
-        flex: 1,
-        minWidth: 0,
-        minHeight: 0,
-        bgcolor: 'common.black',
-        border: 2,
-        borderColor: active ? 'primary.main' : 'transparent',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden'
-      }}
-    >
+    <PanelFrame ref={ref} data-testid="recognition-panel" $active={active}>
       {image !== null && source.width > 0 && (
-        <Box sx={{ position: 'relative', display: 'inline-block' }}>
+        <ImageWrap>
           <AnnotationStage
             image={image}
             source={source}
@@ -94,38 +78,21 @@ export default function RecognitionPanel(props: RecognitionPanelProps) {
             onBoxClick={(box) => onBoxClick(index, box)}
             onShiftPress={() => onShiftPress(index)}
           />
-          {classCountEntries.length > 0 && (
-            <Box
-              data-testid="recognition-class-count-bar"
-              sx={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: 0,
-                display: 'flex',
-                justifyContent: 'center',
-                flexWrap: 'wrap',
-                gap: 1,
-                bgcolor: 'rgba(0, 0, 0, 0.65)',
-                py: 0.25,
-                px: 0.5,
-                pointerEvents: 'none'
-              }}
-            >
-              {classCountEntries.map((entry) => (
-                <Typography
-                  key={entry.classId}
-                  data-testid="recognition-class-count-item"
-                  component="span"
-                  sx={{ fontSize: 12, color: '#ffffff', whiteSpace: 'nowrap' }}
-                >
-                  {entry.name}: {entry.count}
-                </Typography>
-              ))}
-            </Box>
-          )}
-        </Box>
+        </ImageWrap>
       )}
-    </Box>
+      {image !== null && source.width > 0 && classCountEntries.length > 0 && (
+        <ClassCountBar data-testid="recognition-class-count-bar">
+          {classCountEntries.map((entry) => (
+            <ClassCountItem
+              key={entry.classId}
+              data-testid="recognition-class-count-item"
+              component="span"
+            >
+              {entry.name}: {entry.count}
+            </ClassCountItem>
+          ))}
+        </ClassCountBar>
+      )}
+    </PanelFrame>
   )
 }

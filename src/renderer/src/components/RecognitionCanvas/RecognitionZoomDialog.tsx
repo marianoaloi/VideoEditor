@@ -31,8 +31,6 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import IconButton from '@mui/material/IconButton'
-import Slider from '@mui/material/Slider'
-import Typography from '@mui/material/Typography'
 import { NEUTRAL_SLIDERS, type SliderValues } from '@shared/core/adjustments'
 import { pixelBoundsToBox } from '@shared/core/boxMath'
 import type { Point } from '@shared/core/cropMath'
@@ -65,6 +63,19 @@ import {
   releasePendingBox,
   type PendingBoxModel
 } from './boxSelection'
+import {
+  DialogRoot,
+  HeaderRow,
+  HintRow,
+  HintText,
+  KeyCollisionWarning,
+  OverlayContainer,
+  StageArea,
+  TitleText,
+  ZoomControlsRow,
+  ZoomLabel,
+  ZoomSlider
+} from './RecognitionZoomDialog.styled'
 import CropSliders from '../CropDialog/CropSliders'
 import { useElementSize, useLoadedImage } from '../CropDialog/hooks'
 import ZoomCanvas from '../ZoomViewer/ZoomCanvas'
@@ -345,43 +356,30 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen aria-labelledby="recognition-zoom-title">
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          bgcolor: 'background.default'
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 0.5, gap: 1 }}>
-          <Typography id="recognition-zoom-title" variant="subtitle1" noWrap sx={{ flex: 1 }}>
+      <DialogRoot>
+        <HeaderRow>
+          <TitleText id="recognition-zoom-title" variant="subtitle1" noWrap>
             {title ?? 'Zoom'}
-          </Typography>
+          </TitleText>
           <IconButton aria-label="Close" onClick={onClose} size="small">
             <CloseIcon />
           </IconButton>
-        </Box>
+        </HeaderRow>
         {zoomKeyCollisions.length > 0 && (
-          <Typography color="warning.main" variant="caption" sx={{ px: 2 }}>
+          <KeyCollisionWarning color="warning.main" variant="caption">
             Class key collision with a zoom-window shortcut:{' '}
             {zoomKeyCollisions.map((c) => `${c.class} [${c.key}]`).join(', ')}
-          </Typography>
+          </KeyCollisionWarning>
         )}
-        <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          <Box
+        <StageArea>
+          <OverlayContainer
             ref={setContainerRef}
             data-testid="recognition-zoom-overlay"
             onPointerDownCapture={onOverlayPointerDownCapture}
             onPointerMove={onOverlayPointerMove}
             onPointerUp={onOverlayPointerUp}
             onPointerCancel={finishDraw}
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              overflow: 'hidden',
-              touchAction: 'none',
-              cursor: drawMode ? 'crosshair' : 'default'
-            }}
+            $drawMode={drawMode}
           >
             <ZoomCanvas
               image={loaded.image}
@@ -420,7 +418,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
                 }}
               />
             )}
-          </Box>
+          </OverlayContainer>
           {showOverlay && (
             <ZoomClassPanel
               boxes={boxes}
@@ -431,40 +429,30 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
               onPickBox={handleBoxItemClick}
             />
           )}
-        </Box>
+        </StageArea>
         {showOverlay && classes.length > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 0.5 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          <HintRow>
+            <HintText variant="caption">
               {pending.rect === null
                 ? 'Shift+drag to draw a box · Shift+click to save and close'
                 : 'Pick a class to add the drawn box:'}
-            </Typography>
+            </HintText>
             <ClassButtons classes={classes} onPick={handleClassPick} />
-          </Box>
+          </HintRow>
         )}
         <CropSliders values={sliders} rotationStep={1} onChange={setSliders} />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1 }}>
-          <Typography
+        <ZoomControlsRow>
+          <ZoomLabel
             component="span"
             data-testid="recognition-zoom-label"
             onWheel={(event) => zoomTo(wheelZoom(view.scale, event.deltaY))}
             onDoubleClick={() => zoomTo(1)}
-            sx={{
-              bgcolor: 'secondary.light',
-              color: 'secondary.contrastText',
-              px: 1,
-              borderRadius: 1,
-              minWidth: 90,
-              textAlign: 'center',
-              userSelect: 'none'
-            }}
           >
             {formatZoom(view.scale)}
-          </Typography>
-          <Slider
+          </ZoomLabel>
+          <ZoomSlider
             size="small"
             aria-label="Zoom"
-            sx={{ flex: 1 }}
             min={ZOOM_SLIDER_MIN}
             max={ZOOM_SLIDER_MAX}
             step={5}
@@ -478,8 +466,8 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           <Button size="small" onClick={fit}>
             Fit [F]
           </Button>
-        </Box>
-      </Box>
+        </ZoomControlsRow>
+      </DialogRoot>
       <ReclassDialog
         open={reclassClassId !== null}
         classes={classes}

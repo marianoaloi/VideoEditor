@@ -3,7 +3,6 @@
  * navigation and manual box annotation (draw, class, re-class, delete).
  */
 import { useEffect, useRef, useState } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -40,6 +39,18 @@ import {
   visiblePanels
 } from './logic'
 import RecognitionPanel from './RecognitionPanel'
+import {
+  AutoReviewStatus,
+  DescriptionLabel,
+  FooterRow,
+  HeaderRow,
+  LegendItem,
+  LegendRow,
+  LegendSwatch,
+  PanelsRow,
+  ScreenRoot,
+  StatusText
+} from './RecognitionScreen.styled'
 import {
   activePanelSet,
   boxAdded,
@@ -192,8 +203,8 @@ export default function RecognitionScreen() {
   const namesById = classNameById(state.classes)
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <ScreenRoot>
+      <HeaderRow>
         <Typography variant="h6" component="h1">
           Recognition
         </Typography>
@@ -219,28 +230,19 @@ export default function RecognitionScreen() {
           }
           label="Auto Review"
         />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <LegendRow>
           {SOURCE_LEGEND.map(({ source, label }) => (
-            <Box key={source} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Box
-                sx={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 0.5,
-                  bgcolor: COLOR_BY_SOURCE[source]
-                }}
-              />
+            <LegendItem key={source}>
+              <LegendSwatch $color={COLOR_BY_SOURCE[source]} />
               <Typography variant="caption">{label}</Typography>
-            </Box>
+            </LegendItem>
           ))}
-        </Box>
-      </Box>
+        </LegendRow>
+      </HeaderRow>
       {state.autoReviewStop !== null && (
-        <Typography
-          sx={{ px: 1, color: '#000', bgcolor: autoReviewStatusColor(state.autoReviewStop.kind) }}
-        >
+        <AutoReviewStatus $bgColor={autoReviewStatusColor(state.autoReviewStop.kind)}>
           {autoReviewStatusLabel(state.autoReviewStop)}
-        </Typography>
+        </AutoReviewStatus>
       )}
       {collisions.length > 0 && (
         <Typography color="warning.main" variant="caption">
@@ -248,9 +250,9 @@ export default function RecognitionScreen() {
           {collisions.map((c) => `${c.class} [${c.key}]`).join(', ')}
         </Typography>
       )}
-      <Box sx={{ display: 'flex', gap: 1, flex: 1, minHeight: 0 }}>
-        {state.status === 'opening' && <Typography sx={{ p: 2 }}>Scanning...</Typography>}
-        {empty && <Typography sx={{ p: 2 }}>No images in this folder.</Typography>}
+      <PanelsRow>
+        {state.status === 'opening' && <StatusText>Scanning...</StatusText>}
+        {empty && <StatusText>No images in this folder.</StatusText>}
         {panels.map((item, index) => (
           <RecognitionPanel
             key={item.id}
@@ -268,9 +270,9 @@ export default function RecognitionScreen() {
             onShiftPress={handleShiftPress}
           />
         ))}
-      </Box>
+      </PanelsRow>
       <ClassButtons classes={state.classes} onPick={handleClassPick} />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <FooterRow>
         <Button size="small" onClick={() => void dispatch(ignoreCurrent())}>
           Ignore (↑)
         </Button>
@@ -280,10 +282,10 @@ export default function RecognitionScreen() {
         <Button size="small" variant="contained" onClick={() => void dispatch(acceptCurrent())}>
           Next (→)
         </Button>
-        <Typography data-testid="item-label" variant="body2" sx={{ fontFamily: 'monospace' }}>
+        <DescriptionLabel data-testid="item-label" variant="body2">
           {description}
-        </Typography>
-      </Box>
+        </DescriptionLabel>
+      </FooterRow>
       <ReclassDialog
         open={reclassTarget !== null}
         classes={state.classes}
@@ -356,6 +358,6 @@ export default function RecognitionScreen() {
           }
         />
       )}
-    </Box>
+    </ScreenRoot>
   )
 }

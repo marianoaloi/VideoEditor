@@ -1,6 +1,5 @@
 /** Menus (File, Options, Interfaces), Go to file, Convert and fallback toggles of Video Triage (§6). */
 import { useState, type MouseEvent } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -8,6 +7,7 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
+import { ToolbarRow } from './TriageToolbar.styled'
 
 export interface MenuEntry {
   label: string
@@ -61,7 +61,7 @@ export interface TriageToolbarProps {
 export function TriageToolbar(props: TriageToolbarProps) {
   const [text, setText] = useState('')
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+    <ToolbarRow>
       <MenuButton label="File" entries={props.file} />
       <MenuButton label="Options" entries={props.options} />
       <MenuButton label="Interfaces" entries={props.interfaces} />
@@ -99,7 +99,7 @@ export function TriageToolbar(props: TriageToolbarProps) {
       <Button size="small" variant="outlined" onClick={props.onExecute}>
         Execute movie
       </Button>
-    </Box>
+    </ToolbarRow>
   )
 }
 

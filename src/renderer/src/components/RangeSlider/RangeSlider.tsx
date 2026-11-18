@@ -1,9 +1,9 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import Box from '@mui/material/Box'
-import Slider from '@mui/material/Slider'
 import { WHOLE_VIDEO_START_MS } from '@shared/domain/job'
 import { formatMillis } from '@shared/core/timeFormat'
 import { moveHandle, normaliseSelection, percentOf, pointerToMs } from './rangeSliderMath'
+import { RangesTrack, StyledRangeSlider, TrackBox } from './RangeSlider.styled'
 import type { RangeSelection, RangeSliderProps } from './types'
 
 const THUMB_CLASS = 'MuiSlider-thumb'
@@ -46,13 +46,8 @@ export function RangeSlider(props: RangeSliderProps) {
   }
 
   return (
-    <Box
-      ref={trackRef}
-      data-testid="range-slider"
-      onPointerDownCapture={seekOnTrack}
-      sx={{ position: 'relative', width: '100%', px: 1, py: 0.5 }}
-    >
-      <Box sx={{ position: 'relative', height: 8, mx: '10px' }} aria-hidden="true">
+    <TrackBox ref={trackRef} data-testid="range-slider" onPointerDownCapture={seekOnTrack}>
+      <RangesTrack aria-hidden="true">
         {ranges.map((range, index) => {
           const start = range[0] === WHOLE_VIDEO_START_MS ? 0 : range[0]
           const left = percentOf(start, durationMs)
@@ -87,8 +82,8 @@ export function RangeSlider(props: RangeSliderProps) {
             zIndex: 1
           }}
         />
-      </Box>
-      <Slider
+      </RangesTrack>
+      <StyledRangeSlider
         value={[selection.lowMs, selection.highMs]}
         min={0}
         max={Math.max(durationMs, 1)}
@@ -102,9 +97,8 @@ export function RangeSlider(props: RangeSliderProps) {
         valueLabelFormat={(value) => formatMillis(value, { millis: true })}
         getAriaLabel={(index) => (index === 0 ? 'Range start' : 'Range end')}
         getAriaValueText={(value) => formatMillis(value, { millis: true })}
-        sx={{ mt: 0.5 }}
       />
-    </Box>
+    </TrackBox>
   )
 }
 

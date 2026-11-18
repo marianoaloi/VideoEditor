@@ -1,7 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
-import ButtonBase from '@mui/material/ButtonBase'
-import InputBase from '@mui/material/InputBase'
 import { formatMillis, parseTimeInput } from '@shared/core/timeFormat'
+import { EditInput, SeekButton } from './TimeCell.styled'
 
 interface TimeCellProps {
   label: string
@@ -28,19 +27,18 @@ export function TimeCell({ label, valueMs, onSeek, onCommit }: TimeCellProps) {
 
   if (draft !== null) {
     return (
-      <InputBase
+      <EditInput
         autoFocus
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => finish(true)}
         inputProps={{ 'aria-label': label, size: 12 }}
-        sx={{ fontFamily: 'monospace', fontSize: 13, width: 104 }}
       />
     )
   }
   return (
-    <ButtonBase
+    <SeekButton
       aria-label={label}
       title={onCommit === undefined ? label : `${label} (double-click to edit)`}
       onClick={(event) => {
@@ -50,9 +48,8 @@ export function TimeCell({ label, valueMs, onSeek, onCommit }: TimeCellProps) {
       onDoubleClick={() => {
         if (onCommit !== undefined) setDraft(formatMillis(valueMs, { millis: true }))
       }}
-      sx={{ fontFamily: 'monospace', fontSize: 13, width: 104, justifyContent: 'flex-start' }}
     >
       {formatMillis(valueMs, { millis: true })}
-    </ButtonBase>
+    </SeekButton>
   )
 }

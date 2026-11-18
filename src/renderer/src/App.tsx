@@ -12,17 +12,16 @@ import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary'
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay'
 import SettingsIcon from '@mui/icons-material/Settings'
 import VideoLibraryIcon from '@mui/icons-material/VideoLibrary'
-import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
-import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
 import type { WorkspaceId } from '@shared/domain/keymap'
 import { useAppDispatch, useAppSelector } from '@renderer/app/hooks'
 import KeymapHost from '@renderer/app/keymap/KeymapHost'
 import { workspaceActivated } from '@renderer/app/keymap/keymapSlice'
 import NotificationsHost from '@renderer/app/notifications/NotificationsHost'
+import { AppRoot, LoadingBox, MainRoot, NavRoot, WorkspaceIconSlot } from './App.styled'
 
 interface Workspace {
   id: WorkspaceId
@@ -77,8 +76,6 @@ const WORKSPACES: readonly Workspace[] = [
   }
 ]
 
-const NAV_WIDTH = 176
-
 /**
  * Application shell: workspace navigation on the left, the active workspace on the right.
  * The active workspace lives in the keymap slice so the keyboard (Alt+1..6) and the mouse agree,
@@ -90,18 +87,8 @@ export default function App() {
   const { Screen } = WORKSPACES.find((workspace) => workspace.id === activeId) ?? WORKSPACES[0]
 
   return (
-    <Box sx={{ display: 'flex', height: '100%' }}>
-      <Box
-        component="nav"
-        aria-label="Workspaces"
-        sx={{
-          width: NAV_WIDTH,
-          flexShrink: 0,
-          borderRight: 1,
-          borderColor: 'divider',
-          bgcolor: 'background.paper'
-        }}
-      >
+    <AppRoot>
+      <NavRoot component="nav" aria-label="Workspaces">
         <List disablePadding>
           {WORKSPACES.map(({ id, label, icon }, index) => (
             <ListItemButton
@@ -111,25 +98,25 @@ export default function App() {
               title={`Ctrl+${String(index + 1)}`}
               onClick={() => dispatch(workspaceActivated(id))}
             >
-              <ListItemIcon sx={{ minWidth: 36 }}>{icon}</ListItemIcon>
+              <WorkspaceIconSlot>{icon}</WorkspaceIconSlot>
               <ListItemText primary={label} />
             </ListItemButton>
           ))}
         </List>
-      </Box>
-      <Box component="main" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto' }}>
+      </NavRoot>
+      <MainRoot component="main">
         <Suspense
           fallback={
-            <Box sx={{ p: 2 }}>
+            <LoadingBox>
               <CircularProgress size={20} aria-label="Loading workspace" />
-            </Box>
+            </LoadingBox>
           }
         >
           <Screen key={activeId} />
         </Suspense>
-      </Box>
+      </MainRoot>
       <KeymapHost />
       <NotificationsHost />
-    </Box>
+    </AppRoot>
   )
 }

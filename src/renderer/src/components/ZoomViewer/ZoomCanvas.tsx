@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { clampPan, panForZoomAbout, wheelZoom, type Box, type Pan } from '@shared/core/zoomMath'
 import { renderAdjusted, type AdjustParams } from '../CropDialog/previewCanvas'
+import { Canvas } from './ZoomCanvas.styled'
 
 /** Longest side of the adjusted offscreen copy; bigger pictures are drawn from a reduced copy. */
 const MAX_SIDE = 8192
@@ -87,12 +88,12 @@ export default function ZoomCanvas(props: ZoomCanvasProps) {
   }, [])
 
   return (
-    <canvas
+    <Canvas
       ref={ref}
       width={Math.max(1, Math.round(viewport.width))}
       height={Math.max(1, Math.round(viewport.height))}
       aria-label="Zoomed picture"
-      style={{ display: 'block', cursor, touchAction: 'none' }}
+      $cursor={cursor}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture?.(event.pointerId)
         drag.current = { x: event.clientX, y: event.clientY, pan }

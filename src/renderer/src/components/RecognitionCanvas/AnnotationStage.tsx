@@ -10,6 +10,7 @@ import { boxToPixelBounds } from '@shared/core/boxMath'
 import type { FloatRect, Point } from '@shared/core/cropMath'
 import type { Box } from '@shared/domain/recognition'
 import type { Size } from '@shared/domain/geometry'
+import { StageWrapper } from './AnnotationStage.styled'
 import { COLOR_BY_SOURCE } from './boxSelection'
 
 export interface AnnotationStageProps {
@@ -84,10 +85,11 @@ export default function AnnotationStage(props: AnnotationStageProps) {
   }
 
   return (
-    <div
+    <StageWrapper
       ref={wrapper}
       data-testid="annotation-stage"
-      style={{ width: view.width, height: view.height, cursor: 'crosshair', touchAction: 'none' }}
+      $width={view.width}
+      $height={view.height}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onRelease}
@@ -143,6 +145,6 @@ export default function AnnotationStage(props: AnnotationStageProps) {
           )}
         </Layer>
       </Stage>
-    </div>
+    </StageWrapper>
   )
 }

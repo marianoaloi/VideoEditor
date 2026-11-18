@@ -1,10 +1,6 @@
 /** Duplicates workspace (F10): build/load the hash CSV, review duplicate groups, Move to R. */
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import LinearProgress from '@mui/material/LinearProgress'
-import Stack from '@mui/material/Stack'
-import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
@@ -23,6 +19,16 @@ import {
   saveTable,
   scanFolder
 } from './duplicatesActions'
+import {
+  FolderNameField,
+  FolderPathText,
+  KindButtonsRow,
+  MarginAlert,
+  ProgressBox,
+  ScreenRoot,
+  ScrollSpeedText,
+  ToolbarRow
+} from './DuplicatesScreen.styled'
 import {
   activeKeyChanged,
   cancelHashing,
@@ -139,8 +145,8 @@ export default function DuplicatesScreen() {
   const progress = state.progress
   const determinate = progress !== null && progress.total > 0
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <Stack direction="row" spacing={1} useFlexGap sx={{ p: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ScreenRoot>
+      <ToolbarRow direction="row" spacing={1} useFlexGap>
         <Typography variant="h6" component="h1">Duplicates</Typography>
         <ToggleButtonGroup
           size="small"
@@ -157,9 +163,9 @@ export default function DuplicatesScreen() {
         <Button variant="outlined" size="small" disabled={busy} onClick={() => void chooseFolder()}>
           Choose folder
         </Button>
-        <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 360 }}>
+        <FolderPathText variant="body2" color="text.secondary" noWrap>
           {dir ?? 'No folder'}
-        </Typography>
+        </FolderPathText>
         <Button size="small" disabled={busy || dir === null} onClick={() => scan(false)}>Build / load</Button>
         <Button size="small" disabled={busy || dir === null} onClick={() => scan(true)}>Rebuild</Button>
         {state.status === 'building' && state.taskId !== null && (
@@ -167,10 +173,10 @@ export default function DuplicatesScreen() {
             Cancel
           </Button>
         )}
-      </Stack>
+      </ToolbarRow>
 
       {state.status === 'building' && (
-        <Box sx={{ px: 1 }}>
+        <ProgressBox>
           <LinearProgress
             variant={determinate ? 'determinate' : 'indeterminate'}
             value={determinate ? (100 * progress.done) / progress.total : 0}
@@ -178,21 +184,21 @@ export default function DuplicatesScreen() {
           <Typography variant="caption">
             {progress ? `${progress.phase}: ${progress.done}/${progress.total} (${progress.failed} failed)` : 'Starting...'}
           </Typography>
-        </Box>
+        </ProgressBox>
       )}
       {state.status === 'error' && state.error?.code === 'NOT_FOUND' && dir !== null && (
-        <Alert severity="info" sx={{ m: 1 }} action={<Button color="inherit" size="small" onClick={() => scan(false)}>Build</Button>}>
+        <MarginAlert severity="info" action={<Button color="inherit" size="small" onClick={() => scan(false)}>Build</Button>}>
           No analysis exists for this folder yet.
-        </Alert>
+        </MarginAlert>
       )}
       {state.status === 'error' && state.error?.code !== 'NOT_FOUND' && (
-        <Alert severity="error" sx={{ m: 1 }}>{state.error?.message}</Alert>
+        <MarginAlert severity="error">{state.error?.message}</MarginAlert>
       )}
-      {state.warning !== null && <Alert severity="warning" sx={{ m: 1 }}>{state.warning}</Alert>}
+      {state.warning !== null && <MarginAlert severity="warning">{state.warning}</MarginAlert>}
 
       {hasTable && (
         <>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ px: 1, flexWrap: 'wrap' }}>
+          <KindButtonsRow direction="row" spacing={1} useFlexGap>
             {HASH_KEYS.map((key) => {
               const c = counts.find((x) => x.key === key)
               const groups = c?.groups ?? 0
@@ -208,8 +214,8 @@ export default function DuplicatesScreen() {
                 </Button>
               )
             })}
-          </Stack>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ p: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          </KindButtonsRow>
+          <ToolbarRow direction="row" spacing={1} useFlexGap>
             <Button size="small" onClick={() => dispatch(selectionChanged(selectAll(tableRows)))}>Select all</Button>
             <Button size="small" onClick={() => dispatch(selectionChanged([]))}>Select none</Button>
             <Button size="small" onClick={() => dispatch(selectionChanged(selectAll(tableRows)))}>
@@ -218,13 +224,12 @@ export default function DuplicatesScreen() {
             <Button size="small" onClick={() => dispatch(selectionChanged(unselectFirstColumn(tableRows, state.selectedPaths)))}>
               Unselect first column
             </Button>
-            <TextField
+            <FolderNameField
               size="small"
               label="Folder name"
               placeholder={folders?.purge ?? 'md5Purge'}
               value={folderText}
               onChange={(e) => setFolderText(e.target.value)}
-              sx={{ width: 160 }}
             />
             <Button size="small" variant="contained" color="warning" disabled={state.selectedPaths.length === 0} onClick={moveToR}>
               {`Move to R (${state.selectedPaths.length})`}
@@ -242,17 +247,16 @@ export default function DuplicatesScreen() {
             <Button size="small" variant={scroll.playing ? 'contained' : 'outlined'} onClick={scroll.toggle}>
               {scroll.playing ? 'Pause' : 'Play'}
             </Button>
-            <Typography
+            <ScrollSpeedText
               variant="body2"
               aria-label="Scroll speed"
               onWheel={(e) => (e.deltaY < 0 ? scroll.faster() : scroll.slower())}
-              sx={{ minWidth: 28, textAlign: 'right' }}
             >
               {String(scroll.speed).padStart(2, '0')}
-            </Typography>
+            </ScrollSpeedText>
             <Button size="small" onClick={() => setCellSize(DEFAULT_CELL)}>Fit all</Button>
             {state.probing && <Typography variant="caption">Reading file info...</Typography>}
-          </Stack>
+          </ToolbarRow>
           <DuplicatesTable
             rows={tableRows}
             kind={state.kind}
@@ -273,6 +277,6 @@ export default function DuplicatesScreen() {
         onMoveToRuim={moveToRuim}
         onCopy={copy}
       />
-    </Box>
+    </ScreenRoot>
   )
 }
