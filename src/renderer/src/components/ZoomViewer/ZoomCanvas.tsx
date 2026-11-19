@@ -93,7 +93,7 @@ export default function ZoomCanvas(props: ZoomCanvasProps) {
       width={Math.max(1, Math.round(viewport.width))}
       height={Math.max(1, Math.round(viewport.height))}
       aria-label="Zoomed picture"
-      $cursor={cursor}
+      style={{ cursor }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture?.(event.pointerId)
         drag.current = { x: event.clientX, y: event.clientY, pan }
