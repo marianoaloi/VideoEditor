@@ -2,7 +2,7 @@
  * Recognition workspace (spec §4.1-§4.4): a 1/4-panel image strip with accept/ignore/restore
  * navigation and manual box annotation (draw, class, re-class, delete).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -25,6 +25,7 @@ import {
   type PendingBoxModel
 } from '../../components/RecognitionCanvas/boxSelection'
 import { call } from '../../app/api'
+import { collectDroppedPaths } from '../../app/dropFiles'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
 import { measureImage } from '../imageTriage/imageSize'
@@ -70,6 +71,7 @@ import {
   cropActive,
   ensureBoxesLoaded,
   ignoreCurrent,
+  loadRecognitionConfigFromFile,
   openRecognitionFolder,
   reloadFromFile,
   rerunAi,
@@ -116,6 +118,30 @@ export default function RecognitionScreen() {
     } catch (error: unknown) {
       toast.apiError(error, 'Opening the folder')
     }
+  }
+
+  const loadConfigFile = async (): Promise<void> => {
+    try {
+      const picked = await call('app:openFilesDialog', {
+        title: 'Load config.config',
+        multi: false,
+        filters: [{ name: 'Config', extensions: ['config'] }]
+      })
+      if (picked.canceled || picked.paths[0] === undefined) return
+      void dispatch(loadRecognitionConfigFromFile(picked.paths[0]))
+    } catch (error: unknown) {
+      toast.apiError(error, 'Loading the config file')
+    }
+  }
+
+  const handleDrop = (event: DragEvent): void => {
+    event.preventDefault()
+    const dropped = collectDroppedPaths(event.dataTransfer)
+    if (dropped.folders[0] === undefined) {
+      toast.warning('Drop a folder of images')
+      return
+    }
+    void dispatch(openRecognitionFolder({ dir: dropped.folders[0], recursive: state.recursive }))
   }
 
   const handleActivate = (index: number): void => {
@@ -203,13 +229,21 @@ export default function RecognitionScreen() {
   const namesById = classNameById(state.classes)
 
   return (
-    <ScreenRoot>
+    <ScreenRoot onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
       <HeaderRow>
         <Typography variant="h6" component="h1">
           Recognition
         </Typography>
         <Button size="small" variant="outlined" onClick={() => void openFolder()}>
           Open Folder
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={state.root === null}
+          onClick={() => void loadConfigFile()}
+        >
+          Load Config…
         </Button>
         <Button
           size="small"

@@ -37,6 +37,25 @@ export const loadRecognitionConfig = createAppAsyncThunk(
   }
 )
 
+/** Load Config… (spec §3.3 rule 4): the user picked a `config.config` through a file dialog. */
+export const loadRecognitionConfigFromFile = createAppAsyncThunk(
+  'recognition/loadConfigFromFile',
+  async (explicitPath: string, { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    if (state.root === null) return
+    try {
+      const config = await call('recognition:loadConfig', { dir: state.root, explicitPath })
+      dispatch(configLoaded({ classes: config.classes, onnxModel: config.onnxModel ?? null }))
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not load the config file', {
+          detail: toSerializedError(error).message
+        })
+      )
+    }
+  }
+)
+
 /** An animated GIF becomes N image items; the source is renamed to `.oldmotion` (spec §4.8). */
 async function expandGifs(
   sessionId: string,
