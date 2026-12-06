@@ -114,7 +114,10 @@ export const SECTIONS: readonly SectionDef[] = [
     title: 'Video Triage',
     fields: [
       f('videoTriage', 'analyse', 'Analyse videos (player and ffprobe)', 'bool'),
-      f('videoTriage', 'errorMoveR', 'Move unreadable files to R', 'bool')
+      f('videoTriage', 'errorMoveR', 'Move unreadable files to R', 'bool'),
+      f('videoTriage', 'maloiPath', 'Focus model (.maloi, key L)', 'file', {
+        help: 'Empty: the L key asks for it.'
+      })
     ]
   },
   {

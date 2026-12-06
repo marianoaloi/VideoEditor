@@ -8,6 +8,7 @@ import {
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong'
 import ContentCutIcon from '@mui/icons-material/ContentCut'
 import FileCopyIcon from '@mui/icons-material/FileCopy'
+import GraphicEqIcon from '@mui/icons-material/GraphicEq'
 import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary'
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay'
 import SettingsIcon from '@mui/icons-material/Settings'
@@ -49,6 +50,12 @@ const WORKSPACES: readonly Workspace[] = [
     label: 'Cutter',
     icon: <ContentCutIcon />,
     Screen: lazy(() => import('@renderer/features/cutter/CutterScreen'))
+  },
+  {
+    id: 'soundCutter',
+    label: 'Sound Cutter',
+    icon: <GraphicEqIcon />,
+    Screen: lazy(() => import('@renderer/features/soundCutter/SoundCutterScreen'))
   },
   {
     id: 'jobs',

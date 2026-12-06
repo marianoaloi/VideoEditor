@@ -320,7 +320,7 @@ describe('Video Triage screen', () => {
     const mountWithoutWaiting = (errorMoveR: boolean) => {
       const store = createAppStore()
       store.dispatch(
-        settingsReceived({ ...DEFAULT_SETTINGS, videoTriage: { analyse: true, errorMoveR } })
+        settingsReceived({ ...DEFAULT_SETTINGS, videoTriage: { ...DEFAULT_SETTINGS.videoTriage, analyse: true, errorMoveR } })
       )
       render(
         <Provider store={store}>
@@ -511,10 +511,34 @@ describe('Video Triage screen', () => {
       'Plus',
       'F8',
       'PageUp',
-      'PageDown'
+      'PageDown',
+      'L'
     ]) {
       expect(chords, chord).toContain(chord)
     }
+  })
+
+  it('L runs the focus analysis with the remembered model and loads the groups as ranges', async () => {
+    handlers['focus:analyse'] = () => ({
+      ok: true,
+      data: { requestId: 'x', outcome: 'done', ranges: [[1000, 4000]] }
+    })
+    const store = await mount()
+    act(() => {
+      store.dispatch(
+        settingsReceived({
+          ...DEFAULT_SETTINGS,
+          videoTriage: { ...DEFAULT_SETTINGS.videoTriage, maloiPath: '/m/a.maloi' }
+        })
+      )
+    })
+    press('videoTriage.focusCut')
+    await waitFor(() => expect(store.getState().videoTriage.draft.ranges).toEqual([[1000, 4000]]))
+    expect(calls.find((c) => c.channel === 'focus:analyse')?.request).toMatchObject({
+      videoPath: '/in/v0.mp4',
+      maloiPath: '/m/a.maloi',
+      durationMs: 60_000
+    })
   })
 
   it('zoom chords: registered once, update the slice, and Ctrl+Plus never fires the plain Plus binding', async () => {

@@ -25,9 +25,10 @@ import {
   rotateCurrent,
   sendImages,
   timerTick,
+  toggleAutoAdvance,
   uncropCurrent
 } from './imageTriageThunks'
-import { imageTriageThunks, selectImageTriage, settingsSeeded, timerChanged } from './imageTriageSlice'
+import { imageTriageThunks, selectImageTriage, settingsSeeded } from './imageTriageSlice'
 import {
   historyItems,
   isAnimatedFormat,
@@ -121,7 +122,7 @@ export default function ImageTriageScreen() {
     { id: 'imageTriage.openFolder', keys: ['F6'], description: 'Open the folder of this image', run: openCurrentFolder },
     { id: 'imageTriage.copyPersonal', keys: ['P'], description: 'Copy to the personal folder', run: copyPersonal },
     { id: 'imageTriage.send', keys: ['L'], description: 'Send: clean L, trash R, upload L', enabled: s.sessionId !== null && !confirmSend, run: () => setConfirmSend(true) },
-    { id: 'imageTriage.toggleTimer', keys: ['S'], description: 'Start or stop the auto-advance timer', run: () => dispatch(timerChanged({ running: !s.timer.running })) },
+    { id: 'imageTriage.toggleTimer', keys: ['S'], description: 'Start or stop the auto-advance timer', run: () => void dispatch(toggleAutoAdvance()) },
     { id: 'imageTriage.zoom', keys: ['Z'], description: 'Zoom the current image', run: () => openOverlay('zoom') }
   ]
   useKeymap('imageTriage', bindings)

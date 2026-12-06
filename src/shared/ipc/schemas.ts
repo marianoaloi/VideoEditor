@@ -7,7 +7,9 @@ import type { z } from 'zod'
 import type { InvokeChannel } from './contract'
 import type { InvokeDef } from './define'
 import { appInvoke } from './channels/app'
+import { audioInvoke } from './channels/audio'
 import { fileopsInvoke } from './channels/fileops'
+import { focusInvoke } from './channels/focus'
 import { hashingInvoke } from './channels/hashing'
 import { hooksInvoke } from './channels/hooks'
 import { jobsInvoke } from './channels/jobs'
@@ -25,7 +27,9 @@ export const invokeDefs = {
   ...mediaInvoke,
   ...jobsInvoke,
   ...hashingInvoke,
-  ...recognitionInvoke
+  ...recognitionInvoke,
+  ...focusInvoke,
+  ...audioInvoke
 } as const satisfies Record<InvokeChannel, InvokeDef>
 
 /** The zod schema that validates `channel`'s request. */

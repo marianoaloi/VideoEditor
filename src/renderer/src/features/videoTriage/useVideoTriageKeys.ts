@@ -43,6 +43,8 @@ export interface TriageKeyActions {
   zoomOut(): void
   zoomReset(): void
   toggleInfo(): void
+  /** `L`: cut by focus classes of the `.maloi` model (no-op while running). */
+  focusCut(): void
 }
 
 function seekBinding(key: SeekKey, actions: TriageKeyActions): KeyBinding {
@@ -121,6 +123,7 @@ export function buildTriageBindings(actions: TriageKeyActions): KeyBinding[] {
     bind('zoomOut', ['Ctrl+Minus'], 'Zoom out', actions.zoomOut, { allowRepeat: true }),
     bind('zoomReset', ['Ctrl+0'], 'Reset zoom', actions.zoomReset),
     bind('toggleInfo', ['H'], 'Show / hide the media information', actions.toggleInfo),
+    bind('focusCut', ['L'], 'Cut by focus classes (.maloi model)', actions.focusCut),
     ...speedBindings(actions),
     ...SEEK_KEYS.map((key) => seekBinding(key, actions))
   ]

@@ -5,7 +5,7 @@
     "name": "Mariano Aloi",
     "email": "mariano@aloi.com.br"
   },
-  "version": "1.0.30",
+  "version": "1.0.37",
   "description": "Keyboard-first media triage, cutter and duplicate finder (Electron + React + Redux Toolkit + TypeScript)",
   "private": true,
   "license": "ISC",
@@ -37,6 +37,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@eslint/js": "^9.39.5",
+    "@maloi/media-library": "file:../media_library",
     "@mui/icons-material": "^9.5.0",
     "@mui/material": "^9.5.0",
     "@playwright/test": "^1.64.0",

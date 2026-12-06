@@ -21,6 +21,7 @@ export const WORKSPACE_IDS = [
   'videoTriage',
   'imageTriage',
   'cutter',
+  'soundCutter',
   'jobs',
   'duplicates',
   'recognition',

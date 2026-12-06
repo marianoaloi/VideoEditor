@@ -12,6 +12,7 @@ import imageTriage from '../features/imageTriage/imageTriageSlice'
 import jobs from '../features/jobs/jobsSlice'
 import recognition from '../features/recognition/recognitionSlice'
 import settings from '../features/settings/settingsSlice'
+import soundCutter from '../features/soundCutter/soundCutterSlice'
 import videoTriage from '../features/videoTriage/videoTriageSlice'
 import keymap from './keymap/keymapSlice'
 import { listenerMiddleware } from './listenerMiddleware'
@@ -23,6 +24,7 @@ const rootReducer = combineReducers({
   videoTriage,
   imageTriage,
   cutter,
+  soundCutter,
   jobs,
   duplicates,
   recognition,

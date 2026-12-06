@@ -84,7 +84,12 @@ export const VideoTriageSettingsSchema = z.object({
   /** Off = "Disable Analise Video": browse without player or ffprobe. */
   analyse: z.boolean(),
   /** "Error move R": move files ffprobe can't read straight to R/. */
-  errorMoveR: z.boolean()
+  errorMoveR: z.boolean(),
+  /**
+   * The `.maloi` model used by "Cut by focus classes" (key L); `null` until the user picks one.
+   * A missing or invalid stored value becomes `null` instead of resetting the whole section.
+   */
+  maloiPath: AbsPathSchema.nullable().catch(null)
 });
 
 export const ThumbsSettingsSchema = z.object({
@@ -193,7 +198,7 @@ export const DEFAULT_SETTINGS: Settings = {
     concurrency: 2
   },
   player: { stayOnTop: true, startPaused: false, volume: 0.5 },
-  videoTriage: { analyse: true, errorMoveR: false },
+  videoTriage: { analyse: true, errorMoveR: false, maloiPath: null },
   thumbs: { cacheDir: null, enabled: false, prefetch: 2 },
   imageTriage: {
     visibleCount: 5,

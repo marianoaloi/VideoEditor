@@ -9,11 +9,12 @@ import type { MediaAllowlist } from '../../ipc/mediaAllowlist'
  * symlink can leave the allowed roots. Returns the real path. Throws `PATH_NOT_ALLOWED`/`NOT_FOUND`.
  */
 export async function resolveAllowedPath(
-  allowlist: MediaAllowlist,
+  allowlist: MediaAllowlist | readonly MediaAllowlist[],
   requested: string
 ): Promise<string> {
+  const lists = Array.isArray(allowlist) ? allowlist : [allowlist]
   const resolved = path.resolve(requested)
-  if (!allowlist.isAllowed(resolved)) {
+  if (!lists.some((list) => list.isAllowed(resolved))) {
     throw new AppError('PATH_NOT_ALLOWED', 'Path is outside the allowed media roots')
   }
   let real: string
@@ -26,7 +27,7 @@ export async function resolveAllowedPath(
     }
     throw error
   }
-  if (!allowlist.isAllowed(real)) {
+  if (!lists.some((list) => list.isAllowed(real))) {
     throw new AppError('PATH_NOT_ALLOWED', 'Path resolves outside the allowed media roots')
   }
   return real

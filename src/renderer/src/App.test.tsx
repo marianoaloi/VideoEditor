@@ -34,7 +34,7 @@ beforeEach(() => setBridge(offlineBridge))
 afterEach(() => setBridge(null))
 
 describe('App shell', () => {
-  it('lists the seven workspaces in the navigation', () => {
+  it('lists the eight workspaces in the navigation', () => {
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Workspaces' })
     const labels = within(nav)
@@ -44,6 +44,7 @@ describe('App shell', () => {
       'Video Triage',
       'Image Triage',
       'Cutter',
+      'Sound Cutter',
       'Jobs',
       'Duplicates',
       'Recognition',
@@ -71,8 +72,8 @@ describe('App shell', () => {
   it('switches workspace with Alt+4 and opens the F1 help with the global shortcuts', async () => {
     const store = renderApp()
     fireEvent.keyDown(window, { key: '4', code: 'Digit4', altKey: true })
-    expect(store.getState().keymap.activeWorkspace).toBe('jobs')
-    expect(screen.getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page')
+    expect(store.getState().keymap.activeWorkspace).toBe('soundCutter')
+    expect(screen.getByRole('button', { name: 'Sound Cutter' })).toHaveAttribute('aria-current', 'page')
 
     fireEvent.keyDown(window, { key: 'F1', code: 'F1' })
     const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })

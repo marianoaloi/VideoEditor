@@ -12,7 +12,10 @@ import path from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { DEFAULT_SETTINGS } from '@shared/domain/settings'
 import { registerAppIpc } from '../services/app/ipc'
+import { registerAudioIpc } from '../services/audio/ipc'
 import { registerFileopsIpc } from '../services/fileops/ipc'
+import { registerFocusIpc } from '../services/focus/ipc'
+import { mediaLibrary } from '../services/focus/library'
 import { registerHashingIpc } from '../services/hashing/ipc'
 import { registerHooksIpc } from '../services/hooks/ipc'
 import { registerJobsIpc } from '../services/jobs/ipc'
@@ -42,11 +45,15 @@ export function registerServices(ctx: MainContext): { dispose(): void } {
   const jobs = registerJobsIpc(ctx)
   registerHashingIpc(ctx)
   const recognition = registerRecognitionIpc(ctx)
+  const focus = registerFocusIpc(ctx, { lib: mediaLibrary })
+  const audio = registerAudioIpc(ctx)
   return {
     dispose: () => {
       jobs.dispose()
       hooks.dispose()
       recognition.dispose()
+      focus.dispose()
+      audio.dispose()
       killAllTranscodes()
     }
   }

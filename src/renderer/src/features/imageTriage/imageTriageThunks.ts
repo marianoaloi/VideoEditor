@@ -241,6 +241,19 @@ export const uncropCurrent = createAppAsyncThunk(
   }
 )
 
+/** Auto-advance toggle (key `S`): refuses to start the timer without an open folder. */
+export const toggleAutoAdvance = createAppAsyncThunk(
+  'imageTriage/toggleAutoAdvance',
+  (_arg: void, { dispatch, getState }) => {
+    const state = selectImageTriage(getState())
+    if (!state.timer.running && state.sessionId === null) {
+      dispatch(notify('warning', 'Open a folder before starting auto-advance'))
+      return
+    }
+    dispatch(timerChanged({ running: !state.timer.running }))
+  }
+)
+
 /** Timer tick: the combo action, or stop at the end of the list. */
 export const timerTick = createAppAsyncThunk(
   'imageTriage/timerTick',

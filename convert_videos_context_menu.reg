@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CLASSES_ROOT\Directory\shell\ConvertVideosRecursive]
+@="Convert Videos (recursive, delete originals)"
+"Icon"="C:\\Windows\\System32\\shell32.dll,-16"
+
+[HKEY_CLASSES_ROOT\Directory\shell\ConvertVideosRecursive\command]
+@="cmd /k node \"C:\\Users\\maria\\prj\\native\\video_convertion\\dist\\src\\cli\\main.js\" -r --delete-original --parallel 10 \"%1\""

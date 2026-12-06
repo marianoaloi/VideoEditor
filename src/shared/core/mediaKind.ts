@@ -53,20 +53,33 @@ const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   tiff: 'image/tiff',
   webp: 'image/webp',
   // gif
-  gif: 'image/gif'
+  gif: 'image/gif',
+  // audio (Sound Cutter `media://` Content-Type only; `mediaKindOf` never classifies these as
+  // video or image, see below)
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/opus',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wma: 'audio/x-ms-wma'
 };
 
 function extensionKey(fileName: string): string {
   return extname(fileName).slice(1).toLowerCase();
 }
 
-/** `video` | `image` | `gif` for media files, `null` for everything else. */
+/** `video` | `image` | `gif` for media files, `null` for everything else (audio included). */
 export function mediaKindOf(fileName: string): MediaKind | null {
   const ext = extensionKey(fileName);
   if (ext === 'gif') return 'gif';
   const mime = MIME_BY_EXTENSION[ext];
   if (mime === undefined) return null;
-  return mime.startsWith('image/') ? 'image' : 'video';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  return null;
 }
 
 /** Session filter semantics: `image` includes GIFs (legacy `validateFileIMG`). */

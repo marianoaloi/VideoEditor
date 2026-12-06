@@ -9,6 +9,8 @@
  */
 import type { IpcResult } from '../domain/errors'
 import type { AppEvents, AppInvoke } from './channels/app'
+import type { AudioEvents, AudioInvoke } from './channels/audio'
+import type { FocusEvents, FocusInvoke } from './channels/focus'
 import type { FileopsEvents, FileopsInvoke } from './channels/fileops'
 import type { HashingEvents, HashingInvoke } from './channels/hashing'
 import type { HooksEvents, HooksInvoke } from './channels/hooks'
@@ -18,7 +20,9 @@ import type { RecognitionEvents, RecognitionInvoke } from './channels/recognitio
 import type { SessionEvents, SessionInvoke } from './channels/session'
 import type { SettingsEvents, SettingsInvoke } from './channels/settings'
 import { APP_EVENT_CHANNELS, APP_INVOKE_CHANNELS } from './channels/app.names'
+import { AUDIO_EVENT_CHANNELS, AUDIO_INVOKE_CHANNELS } from './channels/audio.names'
 import { FILEOPS_EVENT_CHANNELS, FILEOPS_INVOKE_CHANNELS } from './channels/fileops.names'
+import { FOCUS_EVENT_CHANNELS, FOCUS_INVOKE_CHANNELS } from './channels/focus.names'
 import { HASHING_EVENT_CHANNELS, HASHING_INVOKE_CHANNELS } from './channels/hashing.names'
 import { HOOKS_EVENT_CHANNELS, HOOKS_INVOKE_CHANNELS } from './channels/hooks.names'
 import { JOBS_EVENT_CHANNELS, JOBS_INVOKE_CHANNELS } from './channels/jobs.names'
@@ -40,7 +44,9 @@ export type InvokeMap = SessionInvoke &
   MediaInvoke &
   JobsInvoke &
   HashingInvoke &
-  RecognitionInvoke
+  RecognitionInvoke &
+  FocusInvoke &
+  AudioInvoke
 
 export type EventMap = SessionEvents &
   FileopsEvents &
@@ -50,7 +56,9 @@ export type EventMap = SessionEvents &
   MediaEvents &
   JobsEvents &
   HashingEvents &
-  RecognitionEvents
+  RecognitionEvents &
+  FocusEvents &
+  AudioEvents
 
 export type InvokeChannel = keyof InvokeMap & string
 export type EventChannel = keyof EventMap & string
@@ -71,7 +79,9 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   ...MEDIA_INVOKE_CHANNELS,
   ...JOBS_INVOKE_CHANNELS,
   ...HASHING_INVOKE_CHANNELS,
-  ...RECOGNITION_INVOKE_CHANNELS
+  ...RECOGNITION_INVOKE_CHANNELS,
+  ...FOCUS_INVOKE_CHANNELS,
+  ...AUDIO_INVOKE_CHANNELS
 ]
 
 export const EVENT_CHANNELS: readonly EventChannel[] = [
@@ -83,7 +93,9 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   ...MEDIA_EVENT_CHANNELS,
   ...JOBS_EVENT_CHANNELS,
   ...HASHING_EVENT_CHANNELS,
-  ...RECOGNITION_EVENT_CHANNELS
+  ...RECOGNITION_EVENT_CHANNELS,
+  ...FOCUS_EVENT_CHANNELS,
+  ...AUDIO_EVENT_CHANNELS
 ]
 
 /**

@@ -18,7 +18,8 @@ import {
   chooseFolder,
   moveOrAdvance,
   resetDestination,
-  setRecursive
+  setRecursive,
+  toggleAutoAdvance
 } from './imageTriageThunks'
 import {
   destinationNamesSet,
@@ -104,7 +105,7 @@ export default function ControlsBar() {
         Reset {s.rightName}
       </Button>
       <Tooltip title="Auto-advance [S]">
-        <IconButton aria-label={s.timer.running ? 'Pause timer' : 'Start timer'} onClick={() => dispatch(timerChanged({ running: !s.timer.running }))}>
+        <IconButton aria-label={s.timer.running ? 'Pause timer' : 'Start timer'} onClick={() => void dispatch(toggleAutoAdvance())}>
           {s.timer.running ? <PauseIcon /> : <PlayArrowIcon />}
         </IconButton>
       </Tooltip>
