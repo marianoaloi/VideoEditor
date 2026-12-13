@@ -4,6 +4,7 @@ import type { FocusEvents, FocusInvoke } from './focus'
 
 export const FOCUS_INVOKE_CHANNELS = channelNames<keyof FocusInvoke & string>()([
   'focus:analyse',
+  'focus:quickFind',
   'focus:cancel'
 ])
 

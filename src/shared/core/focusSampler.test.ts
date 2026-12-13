@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildFocusFrameArgs,
   buildFocusSamplerArgs,
   createFrameSplitter,
   focusScaleFilter,
@@ -63,6 +64,51 @@ describe('buildFocusSamplerArgs', () => {
   it('scale filter and frame size', () => {
     expect(focusScaleFilter('classifier', 10)).toBe('scale=10:10')
     expect(frameByteLength(4)).toBe(48)
+  })
+})
+
+describe('buildFocusFrameArgs', () => {
+  it('seeks on the input side and grabs exactly one frame', () => {
+    const args = buildFocusFrameArgs({
+      videoPath: '/v/a b.mp4',
+      inputSize: 640,
+      kind: 'detector',
+      atSec: 12
+    })
+    expect(args).toEqual([
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-nostdin',
+      '-ss',
+      '12',
+      '-an',
+      '-sn',
+      '-dn',
+      '-i',
+      '/v/a b.mp4',
+      '-vf',
+      'scale=iw*sar:ih,setsar=1,scale=640:640:force_original_aspect_ratio=decrease,pad=640:640:(ow-iw)/2:(oh-ih)/2:color=0x727272',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      '-vframes',
+      '1',
+      'pipe:1'
+    ])
+  })
+
+  it('rejects a negative or non-finite atSec and a bad inputSize', () => {
+    expect(() =>
+      buildFocusFrameArgs({ videoPath: '/v', inputSize: 32, kind: 'detector', atSec: -1 })
+    ).toThrow()
+    expect(() =>
+      buildFocusFrameArgs({ videoPath: '/v', inputSize: 32, kind: 'detector', atSec: NaN })
+    ).toThrow()
+    expect(() =>
+      buildFocusFrameArgs({ videoPath: '/v', inputSize: 0, kind: 'detector', atSec: 0 })
+    ).toThrow()
   })
 })
 

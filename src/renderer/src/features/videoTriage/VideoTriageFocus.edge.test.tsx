@@ -221,3 +221,44 @@ describe('Video Triage, key L edge cases', () => {
     expect(toasts(store)).toContain('success:2 focus groups found')
   })
 })
+
+describe('Video Triage, key K edge cases', () => {
+  it('K runs the quick search and adds the single range', async () => {
+    handlers['focus:quickFind'] = () => ({
+      ok: true,
+      data: { requestId: 'x', outcome: 'done', range: [3000, 9000] }
+    })
+    const store = await mount('/m/a.maloi')
+    press('videoTriage.quickFocusFind')
+    await waitFor(() => expect(store.getState().videoTriage.draft.ranges).toEqual([[3000, 9000]]))
+    expect(toasts(store)).toContain('success:Focus range selected')
+    const request = calls.find((c) => c.channel === 'focus:quickFind')?.request
+    expect(request).toMatchObject({ videoPath: '/in/v0.mp4', maloiPath: '/m/a.maloi' })
+  })
+
+  it('a quick search with no focus found: info toast, the ranges already set stay', async () => {
+    handlers['focus:quickFind'] = () => ({
+      ok: true,
+      data: { requestId: 'x', outcome: 'done', range: null }
+    })
+    const store = await mount('/m/a.maloi')
+    act(() => {
+      store.dispatch(rangesReplaced([[5000, 9000]]))
+    })
+    press('videoTriage.quickFocusFind')
+    await waitFor(() => expect(toasts(store)).toContain('info:No focus class found in this video'))
+    expect(store.getState().videoTriage.draft.ranges).toEqual([[5000, 9000]])
+  })
+
+  it('File > "Quick select by focus (K)" runs the search and adds the range', async () => {
+    handlers['focus:quickFind'] = () => ({
+      ok: true,
+      data: { requestId: 'x', outcome: 'done', range: [1000, 2000] }
+    })
+    const store = await mount('/m/a.maloi')
+    fireEvent.click(screen.getByRole('button', { name: 'File' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Quick select by focus (K)' }))
+    await waitFor(() => expect(store.getState().videoTriage.draft.ranges).toEqual([[1000, 2000]]))
+    expect(toasts(store)).toContain('success:Focus range selected')
+  })
+})

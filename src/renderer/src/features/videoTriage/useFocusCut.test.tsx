@@ -162,3 +162,91 @@ describe('useFocusCut', () => {
     expect(toasts().some((t) => t.startsWith('error:') && t.includes('boom'))).toBe(true)
   })
 })
+
+describe('useFocusCut.quickFind', () => {
+  it('adds the range and toasts success', async () => {
+    install({
+      'focus:quickFind': () => ok({ requestId: 'x', outcome: 'done', range: [1000, 4000] })
+    })
+    const { store, hook, toasts } = setup(A, 'C:/m/a.maloi')
+    await act(() => hook.result.current.quickFind())
+    expect(store.getState().videoTriage.draft.ranges).toEqual([[1000, 4000]])
+    expect(toasts()).toContain('success:Focus range selected')
+    expect(calls[0]?.request).toMatchObject({
+      videoPath: '/in/a.mp4',
+      maloiPath: 'C:/m/a.maloi',
+      durationMs: 9000
+    })
+    expect(hook.result.current.running).toBe(false)
+  })
+
+  it('keeps the ranges and shows an info toast when nothing is found', async () => {
+    install({ 'focus:quickFind': () => ok({ requestId: 'x', outcome: 'done', range: null }) })
+    const { store, hook, toasts } = setup(A, 'C:/m/a.maloi')
+    const before = store.getState().videoTriage.draft.ranges
+    await act(() => hook.result.current.quickFind())
+    expect(store.getState().videoTriage.draft.ranges).toBe(before)
+    expect(toasts()).toContain('info:No focus class found in this video')
+  })
+
+  it('warns when the .maloi has no focus classes', async () => {
+    install({
+      'focus:quickFind': () => ok({ requestId: 'x', outcome: 'noFocusClasses', range: null })
+    })
+    const { hook, toasts } = setup(A, 'C:/m/a.maloi')
+    await act(() => hook.result.current.quickFind())
+    expect(toasts()).toContain('warning:The .maloi file has no "focus" classes')
+  })
+
+  it('opens the dialog first when no model is remembered, and stores the choice', async () => {
+    install({
+      'app:openFilesDialog': () => ok({ canceled: false, paths: ['C:/m/b.maloi'] }),
+      'settings:update': () =>
+        ok({
+          ...DEFAULT_SETTINGS,
+          videoTriage: { ...DEFAULT_SETTINGS.videoTriage, maloiPath: 'C:/m/b.maloi' }
+        }),
+      'focus:quickFind': () => ok({ requestId: 'x', outcome: 'done', range: [0, 1000] })
+    })
+    const { hook } = setup(A, null)
+    await act(() => hook.result.current.quickFind())
+    expect(calls.map((c) => c.channel)).toEqual([
+      'app:openFilesDialog',
+      'settings:update',
+      'focus:quickFind'
+    ])
+    expect(calls[2]?.request).toMatchObject({ maloiPath: 'C:/m/b.maloi' })
+  })
+
+  it('ignores a second quickFind while running, and cancels + discards when the item changes', async () => {
+    let finish: (value: IpcResult<unknown>) => void = () => undefined
+    install({
+      'focus:quickFind': () => new Promise((resolve) => (finish = resolve)),
+      'focus:cancel': () => ok(undefined)
+    })
+    const { store, hook } = setup(A, 'C:/m/a.maloi')
+    let first: Promise<void> = Promise.resolve()
+    act(() => {
+      first = hook.result.current.quickFind()
+    })
+    await waitFor(() => expect(hook.result.current.running).toBe(true))
+    await act(() => hook.result.current.quickFind())
+    expect(calls.filter((c) => c.channel === 'focus:quickFind')).toHaveLength(1)
+    hook.rerender({ item: B })
+    await waitFor(() => expect(calls.some((c) => c.channel === 'focus:cancel')).toBe(true))
+    await act(async () => {
+      finish(ok({ requestId: 'x', outcome: 'done', range: [0, 1000] }))
+      await first
+    })
+    expect(store.getState().videoTriage.draft.ranges).not.toEqual([[0, 1000]])
+  })
+
+  it('reports an API error as an error toast', async () => {
+    install({
+      'focus:quickFind': () => ({ ok: false, error: { code: 'PROCESS_FAILED', message: 'boom' } })
+    })
+    const { hook, toasts } = setup(A, 'C:/m/a.maloi')
+    await act(() => hook.result.current.quickFind())
+    expect(toasts().some((t) => t.startsWith('error:') && t.includes('boom'))).toBe(true)
+  })
+})

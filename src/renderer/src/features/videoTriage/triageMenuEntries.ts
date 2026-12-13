@@ -14,6 +14,7 @@ export interface TriageMenuInput {
     restart(): void
     openCutter(): void
     focusCut(): void
+    quickFocusFind(): void
     chooseModel(): void
     setFlags(patch: Partial<VideoTriageFlags>): void
     patchSettings(patch: SettingsPatch): void
@@ -44,6 +45,11 @@ export function buildTriageMenus({
     {
       label: 'Cut by focus classes (L)',
       onClick: actions.focusCut,
+      disabled: !hasItem || focusRunning
+    },
+    {
+      label: 'Quick select by focus (K)',
+      onClick: actions.quickFocusFind,
       disabled: !hasItem || focusRunning
     },
     { label: 'Choose model (.maloi)…', onClick: actions.chooseModel, disabled: focusRunning },

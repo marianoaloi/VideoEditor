@@ -1,14 +1,16 @@
 /**
  * "Cut by focus classes" (key L): asks main to sample the current video with a `.maloi` model and
- * loads the resulting groups as the draft ranges. Applies the result only if the same item is
- * still current; switching item (or unmounting) cancels the analysis.
+ * loads the resulting groups as the draft ranges. "Quick select by focus" (key K): a faster
+ * single-range search of the same model (forward from 0 for the start, backward from the end for
+ * the end), added as one range. Applies the result only if the same item is still current;
+ * switching item (or unmounting) cancels the running analysis.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, call, onEvent } from '../../app/api'
 import { useAppDispatch } from '../../app/hooks'
 import { notify, notifyApiError } from '../../app/notifications/notify'
 import { updateSettings } from '../settings/settingsSlice'
-import { rangesReplaced } from './videoTriageSlice'
+import { rangeAdded, rangesReplaced } from './videoTriageSlice'
 
 export interface FocusCutItem {
   id: string
@@ -25,6 +27,8 @@ export interface FocusCut {
   progress: FocusProgressState | null
   /** `L`: runs the analysis (opens the model dialog first when none is remembered). */
   start(): Promise<void>
+  /** `K`: runs the quick single-range search (opens the model dialog first when none is remembered). */
+  quickFind(): Promise<void>
   cancel(): void
   /** "Choose model (.maloi)…"; resolves with the path or `null` when cancelled. */
   chooseModel(): Promise<string | null>
@@ -118,12 +122,65 @@ export function useFocusCut({ item, durationMs, maloiPath }: Args): FocusCut {
       dispatch(notify('warning', 'The video duration is not known yet'))
       return
     }
-    runningRef.current = true // also blocks a second L while the dialog is open
+    runningRef.current = true // also blocks a second L (or K) while the dialog is open
     const model = maloiPath ?? (await chooseModel())
     runningRef.current = false
     if (model === null || currentItemId.current !== item.id) return
     await run(item, model)
   }, [item, durationMs, maloiPath, chooseModel, run, dispatch])
 
-  return { running, progress, start, cancel, chooseModel }
+  const runQuickFind = useCallback(
+    async (target: FocusCutItem, model: string): Promise<void> => {
+      const requestId = nextRequestId()
+      activeId.current = requestId
+      runningRef.current = true
+      setRunning(true)
+      setProgress({ doneSec: 0, totalSec: Math.ceil(durationMs / 1000) })
+      const off = onEvent('focus:progress', (p) => {
+        if (p.requestId === requestId) setProgress({ doneSec: p.doneSec, totalSec: p.totalSec })
+      })
+      try {
+        const result = await call('focus:quickFind', {
+          requestId,
+          videoPath: target.path,
+          maloiPath: model,
+          durationMs
+        })
+        if (currentItemId.current !== target.id || result.outcome === 'cancelled') return
+        if (result.outcome === 'noFocusClasses') {
+          dispatch(notify('warning', 'The .maloi file has no "focus" classes'))
+        } else if (result.range === null) {
+          dispatch(notify('info', 'No focus class found in this video'))
+        } else {
+          dispatch(rangeAdded(result.range))
+          dispatch(notify('success', 'Focus range selected'))
+        }
+      } catch (error: unknown) {
+        if (error instanceof ApiError && error.code === 'CANCELLED') return
+        dispatch(notifyApiError(error, 'Quick select by focus'))
+      } finally {
+        off()
+        activeId.current = null
+        runningRef.current = false
+        setRunning(false)
+        setProgress(null)
+      }
+    },
+    [dispatch, durationMs]
+  )
+
+  const quickFind = useCallback(async (): Promise<void> => {
+    if (runningRef.current || item === null) return
+    if (durationMs <= 0) {
+      dispatch(notify('warning', 'The video duration is not known yet'))
+      return
+    }
+    runningRef.current = true // also blocks a second K (or L) while the dialog is open
+    const model = maloiPath ?? (await chooseModel())
+    runningRef.current = false
+    if (model === null || currentItemId.current !== item.id) return
+    await runQuickFind(item, model)
+  }, [item, durationMs, maloiPath, chooseModel, runQuickFind, dispatch])
+
+  return { running, progress, start, quickFind, cancel, chooseModel }
 }

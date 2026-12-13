@@ -56,6 +56,44 @@ export function frameByteLength(size: number): number {
   return size * size * 3
 }
 
+export interface FocusFrameAtOptions {
+  readonly videoPath: string
+  readonly inputSize: number
+  readonly kind: DetectorKind
+  readonly atSec: number
+}
+
+/** Arguments for ffmpeg: exactly one RGB24 frame at `atSec` (input-side seek), raw on stdout. */
+export function buildFocusFrameArgs(options: FocusFrameAtOptions): string[] {
+  assertPositive('inputSize', options.inputSize)
+  if (!Number.isFinite(options.atSec) || options.atSec < 0) {
+    throw new RangeError('atSec must be a non-negative number')
+  }
+  const size = Math.round(options.inputSize)
+  return [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-nostdin',
+    '-ss',
+    String(options.atSec),
+    '-an',
+    '-sn',
+    '-dn',
+    '-i',
+    options.videoPath,
+    '-vf',
+    `${SQUARE_PIXELS},${focusScaleFilter(options.kind, size)}`,
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-vframes',
+    '1',
+    'pipe:1'
+  ]
+}
+
 export interface FrameSplitter {
   /** Feeds a chunk; returns the complete frames it finished (copies, safe to keep). */
   push(chunk: Uint8Array): Uint8Array[]

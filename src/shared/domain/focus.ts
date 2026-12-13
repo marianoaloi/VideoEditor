@@ -1,6 +1,8 @@
 /**
  * "Cut by focus classes" (Video Triage, key L): sample a video at 1 frame per second, run the
  * detector of a `.maloi` model and turn the seconds with a `focus` class into cut ranges.
+ * "Quick select by focus" (key K): a faster single-range search of the same model, scanning
+ * forward from 0 for the first focus second and backward from the end for the last one.
  */
 import { z } from 'zod'
 import { AbsPathSchema, NonNegIntSchema, TaskIdSchema } from './common'
@@ -44,3 +46,19 @@ export const FocusProgressSchema = z.object({
   totalSec: NonNegIntSchema
 })
 export type FocusProgress = z.infer<typeof FocusProgressSchema>
+
+export const FocusQuickFindRequestSchema = z.object({
+  requestId: TaskIdSchema,
+  videoPath: AbsPathSchema,
+  maloiPath: AbsPathSchema,
+  durationMs: z.number().int().positive().max(MAX_FOCUS_DURATION_MS)
+})
+export type FocusQuickFindRequest = z.input<typeof FocusQuickFindRequestSchema>
+
+export const FocusQuickFindResultSchema = z.object({
+  requestId: TaskIdSchema,
+  outcome: FocusOutcomeSchema,
+  /** `[startMs, endMs]`, clamped to the duration; `null` unless a focus second was found. */
+  range: RangeSchema.nullable()
+})
+export type FocusQuickFindResult = z.infer<typeof FocusQuickFindResultSchema>

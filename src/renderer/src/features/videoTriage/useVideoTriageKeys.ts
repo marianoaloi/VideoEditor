@@ -45,6 +45,8 @@ export interface TriageKeyActions {
   toggleInfo(): void
   /** `L`: cut by focus classes of the `.maloi` model (no-op while running). */
   focusCut(): void
+  /** `K`: quick single-range select by focus classes (no-op while running). */
+  quickFocusFind(): void
 }
 
 function seekBinding(key: SeekKey, actions: TriageKeyActions): KeyBinding {
@@ -124,6 +126,12 @@ export function buildTriageBindings(actions: TriageKeyActions): KeyBinding[] {
     bind('zoomReset', ['Ctrl+0'], 'Reset zoom', actions.zoomReset),
     bind('toggleInfo', ['H'], 'Show / hide the media information', actions.toggleInfo),
     bind('focusCut', ['L'], 'Cut by focus classes (.maloi model)', actions.focusCut),
+    bind(
+      'quickFocusFind',
+      ['K'],
+      'Quick select by focus: first to last focus frame',
+      actions.quickFocusFind
+    ),
     ...speedBindings(actions),
     ...SEEK_KEYS.map((key) => seekBinding(key, actions))
   ]

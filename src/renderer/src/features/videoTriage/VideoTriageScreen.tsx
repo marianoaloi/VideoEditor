@@ -235,7 +235,8 @@ export default function VideoTriageScreen() {
     zoomOut: zoom.zoomOut,
     zoomReset: zoom.zoomReset,
     toggleInfo: () => dispatch(flagsChanged({ infoVisible: !vt.flags.infoVisible })),
-    focusCut: () => void focus.start()
+    focusCut: () => void focus.start(),
+    quickFocusFind: () => void focus.quickFind()
   }
   useVideoTriageKeys(actions)
 
@@ -291,6 +292,7 @@ export default function VideoTriageScreen() {
           restart: actions.restart,
           openCutter: () => dispatch(workspaceActivated('cutter')),
           focusCut: () => void focus.start(),
+          quickFocusFind: () => void focus.quickFind(),
           chooseModel: () => void focus.chooseModel(),
           setFlags: (patch) => dispatch(flagsChanged(patch)),
           patchSettings,
@@ -300,7 +302,16 @@ export default function VideoTriageScreen() {
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [vt.flags, settings, item, vt.sessionId, focus.running, focus.start, focus.chooseModel]
+    [
+      vt.flags,
+      settings,
+      item,
+      vt.sessionId,
+      focus.running,
+      focus.start,
+      focus.quickFind,
+      focus.chooseModel
+    ]
   )
 
   const counts = countByStatus(vt)

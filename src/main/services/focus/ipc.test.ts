@@ -12,6 +12,7 @@ import { dispatch, resetHandlers } from '../../ipc/handle'
 import { createMediaAllowlist } from '../../ipc/mediaAllowlist'
 import type { FocusLib } from './analyse'
 import { registerFocusIpc } from './ipc'
+import type { SpawnFn } from './sampler'
 
 let base = ''
 let ctx: MainContext
@@ -47,6 +48,27 @@ function fakeSpawn(): ChildProcess {
     killed: false,
     kill: () => true
   }) as unknown as ChildProcess
+}
+
+/** `focus:quickFind` spawn: one byte (9 = "focus") per `-ss <atSec>`, nothing past `lastSec`. */
+function fakeFrameSpawn(hits: Set<number>, lastSec: number): SpawnFn {
+  return (_command, args) => {
+    const atSec = Number(args[args.indexOf('-ss') + 1])
+    const stdout = new PassThrough()
+    const emitter = new EventEmitter()
+    setImmediate(() => {
+      if (atSec <= lastSec) stdout.write(Buffer.from([hits.has(atSec) ? 9 : 0, 0, 0]))
+      stdout.end()
+      emitter.emit('close', 0)
+    })
+    return Object.assign(emitter, {
+      stdout,
+      stderr: new PassThrough(),
+      exitCode: null,
+      killed: false,
+      kill: () => true
+    }) as unknown as ChildProcess
+  }
 }
 
 beforeEach(async () => {
@@ -158,6 +180,55 @@ describe('focus:analyse', () => {
 
   it('validates the request shape and the cancel channel exists', async () => {
     expect(await dispatch('focus:analyse', { requestId: 'r1' })).toMatchObject({ ok: false })
+    expect(await dispatch('focus:cancel', { requestId: 'nothing' })).toMatchObject({ ok: true })
+  })
+})
+
+describe('focus:quickFind', () => {
+  it('rejects a maloi that was never approved', async () => {
+    const res = await dispatch('focus:quickFind', request())
+    expect(res).toMatchObject({ ok: false, error: { code: 'PATH_NOT_ALLOWED' } })
+  })
+
+  it('spans from the first forward hit to the last backward hit, with progress', async () => {
+    ctx.approvals.addFile(path.join(base, 'm', 'a.maloi'))
+    handlers.dispose()
+    resetHandlers()
+    handlers = registerFocusIpc(ctx, { lib, spawn: fakeFrameSpawn(new Set([1, 3]), 4) })
+    const res = await dispatch('focus:quickFind', request({ durationMs: 5000 }))
+    expect(res).toEqual({
+      ok: true,
+      data: { requestId: 'r1', outcome: 'done', range: [1000, 4000] }
+    })
+    expect(events.length).toBeGreaterThan(0)
+    expect(events.at(-1)).toMatchObject({ requestId: 'r1' })
+  })
+
+  it('returns a null range when no second has the focus class', async () => {
+    ctx.approvals.addFile(path.join(base, 'm', 'a.maloi'))
+    handlers.dispose()
+    resetHandlers()
+    handlers = registerFocusIpc(ctx, { lib, spawn: fakeFrameSpawn(new Set(), 4) })
+    const res = await dispatch('focus:quickFind', request({ durationMs: 5000 }))
+    expect(res).toEqual({ ok: true, data: { requestId: 'r1', outcome: 'done', range: null } })
+  })
+
+  it('reports noFocusClasses without spawning ffmpeg', async () => {
+    ctx.approvals.addFile(path.join(base, 'm', 'a.maloi'))
+    vi.mocked(lib.readMaloi).mockResolvedValueOnce({
+      onnxPath: path.join(base, 'm', 'a.onnx'),
+      focus: [],
+      warnings: []
+    })
+    const res = await dispatch('focus:quickFind', request())
+    expect(res).toEqual({
+      ok: true,
+      data: { requestId: 'r1', outcome: 'noFocusClasses', range: null }
+    })
+  })
+
+  it('validates the request shape and shares the cancel channel with focus:analyse', async () => {
+    expect(await dispatch('focus:quickFind', { requestId: 'r1' })).toMatchObject({ ok: false })
     expect(await dispatch('focus:cancel', { requestId: 'nothing' })).toMatchObject({ ok: true })
   })
 })

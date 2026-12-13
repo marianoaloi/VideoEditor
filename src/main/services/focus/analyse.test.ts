@@ -7,7 +7,8 @@ import {
   type FocusAnalyseInput,
   type FocusDetector,
   type FocusLib,
-  type FocusLoadedMaloi
+  type FocusLoadedMaloi,
+  type FocusQuickFindInput
 } from './analyse'
 
 const maloi = (over: Partial<FocusLoadedMaloi> = {}): FocusLoadedMaloi => ({
@@ -210,6 +211,107 @@ describe('createFocusAnalyser', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('quickFind', () => {
+    /** Frame at `atSec` carries the value `atSec` in its first byte; `null` past `lastSec`. */
+    const fakeFrameAt = (lastSec: number): FocusQuickFindInput['frameAt'] =>
+      vi.fn(async ({ atSec }) => (atSec > lastSec ? null : Uint8Array.of(atSec, 0, 0)))
+
+    const quickInput = (over: Partial<FocusQuickFindInput> = {}): FocusQuickFindInput => ({
+      requestId: 'r1',
+      maloiPath: 'C:\\m\\a.maloi',
+      durationMs: 5000, // totalSec = 4 (seconds 0..4)
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+      frameAt: fakeFrameAt(4),
+      ...over
+    })
+
+    it('spans from the first forward hit to the last backward hit, across a gap', async () => {
+      const detector = fakeDetector(new Set([1, 3]))
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput())
+      expect(result).toEqual({ outcome: 'done', range: [1000, 4000] })
+      expect(detector.calls).toBe(2 + 2) // forward: 0,1 ; backward: 4,3
+    })
+
+    it('returns a one-second range when only one second has the focus class', async () => {
+      const detector = fakeDetector(new Set([2]))
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput())
+      expect(result).toEqual({ outcome: 'done', range: [2000, 3000] })
+      expect(detector.calls).toBe(3 + 2) // forward: 0,1,2 ; backward: 4,3
+    })
+
+    it('stops at the forward scan (no backward pass) when nothing is ever found', async () => {
+      const detector = fakeDetector(new Set())
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput())
+      expect(result).toEqual({ outcome: 'done', range: null })
+      expect(detector.calls).toBe(5) // seconds 0..4, forward only
+    })
+
+    it('reports noFocusClasses without loading a detector', async () => {
+      const l = lib(maloi({ focus: [] }), Promise.resolve(fakeDetector(new Set())))
+      const result = await createFocusAnalyser(deps(l)).quickFind(quickInput())
+      expect(result).toEqual({ outcome: 'noFocusClasses', range: null })
+      expect(l.createDetector).not.toHaveBeenCalled()
+    })
+
+    it('reports progress as frames are checked', async () => {
+      const detector = fakeDetector(new Set([1]))
+      const progress: unknown[] = []
+      await createFocusAnalyser(deps(lib(maloi(), Promise.resolve(detector)))).quickFind(
+        quickInput({ onProgress: (p) => progress.push(p) })
+      )
+      expect(progress[0]).toEqual({ requestId: 'r1', doneSec: 1, totalSec: 5 })
+      expect(progress.at(-1)).toEqual({ requestId: 'r1', doneSec: 5, totalSec: 5 })
+    })
+
+    it('stops when aborted during the forward scan', async () => {
+      const controller = new AbortController()
+      const detector = fakeDetector(new Set())
+      detector.detect.mockImplementation(async () => {
+        detector.calls += 1
+        controller.abort()
+        return []
+      })
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput({ signal: controller.signal }))
+      expect(result).toEqual({ outcome: 'cancelled', range: null })
+      expect(detector.calls).toBe(1)
+    })
+
+    it('stops when aborted during the backward scan', async () => {
+      const controller = new AbortController()
+      const detector = fakeDetector(new Set([0]))
+      let calls = 0
+      detector.detect.mockImplementation(async (frame) => {
+        calls += 1
+        detector.calls += 1
+        if (calls === 2) controller.abort() // first backward check (sec 4)
+        return frame.data[0] === 0 ? [{ classId: 1 }] : []
+      })
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput({ signal: controller.signal }))
+      expect(result).toEqual({ outcome: 'cancelled', range: null })
+      expect(detector.calls).toBe(2)
+    })
+
+    it('treats a frameAt that returns null at the start as not found', async () => {
+      const detector = fakeDetector(new Set([0]))
+      const result = await createFocusAnalyser(
+        deps(lib(maloi(), Promise.resolve(detector)))
+      ).quickFind(quickInput({ frameAt: fakeFrameAt(-1) }))
+      expect(result).toEqual({ outcome: 'done', range: null })
+      expect(detector.calls).toBe(0)
     })
   })
 })

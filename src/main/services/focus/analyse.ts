@@ -78,6 +78,29 @@ export interface FocusAnalysis {
   readonly ranges: Range[]
 }
 
+export interface FocusFrameAtOptions {
+  inputSize: number
+  kind: DetectorKind
+  atSec: number
+  signal: AbortSignal
+}
+
+export interface FocusQuickFindInput {
+  /** One frame at `atSec`, or `null` past the end of the video. */
+  readonly frameAt: (options: FocusFrameAtOptions) => Promise<Uint8Array | null>
+  readonly requestId: string
+  readonly maloiPath: string
+  readonly durationMs: number
+  readonly signal: AbortSignal
+  readonly onProgress: (progress: FocusProgress) => void
+}
+
+export interface FocusQuickFindResult {
+  readonly outcome: FocusOutcome
+  /** `null` unless `outcome` is `done` and a focus second was found. */
+  readonly range: Range | null
+}
+
 const PROGRESS_INTERVAL_MS = 100
 /** An unused detector (and its ONNX session) is released after this long. */
 export const DETECTOR_IDLE_MS = 5 * 60_000
@@ -95,6 +118,7 @@ export function segmentsToRanges(segments: readonly FocusSegment[], durationMs: 
 
 export interface FocusAnalyser {
   analyse(input: FocusAnalyseInput): Promise<FocusAnalysis>
+  quickFind(input: FocusQuickFindInput): Promise<FocusQuickFindResult>
   dispose(): Promise<void>
 }
 
@@ -152,6 +176,29 @@ export function createFocusAnalyser(deps: FocusAnalyseDeps): FocusAnalyser {
     }
   }
 
+  /** Loads the `.maloi`, checks the model path and returns its cached detector; `null` means
+   *  the model has no `focus` classes (the caller reports `noFocusClasses`). */
+  const prepareDetector = async (
+    maloiPath: string
+  ): Promise<{ detector: FocusDetector; focus: number[] } | null> => {
+    const maloi = await deps.lib.readMaloi(maloiPath).catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      throw appError('VALIDATION', `Could not read the .maloi file: ${message}`, {
+        path: maloiPath
+      })
+    })
+    for (const warning of maloi.warnings) deps.log?.(`[focus] ${maloiPath}: ${warning}`)
+    if (maloi.focus.length === 0) return null
+    await deps.checkModelPath(maloi.onnxPath)
+    const [maloiMtime, onnxMtime] = await Promise.all([
+      deps.mtimeMs(maloiPath),
+      deps.mtimeMs(maloi.onnxPath)
+    ])
+    const key = `${maloiPath}|${maloiMtime}|${maloi.onnxPath}|${onnxMtime}`
+    const detector = await detectorFor(key, maloi)
+    return { detector, focus: maloi.focus }
+  }
+
   const scan = async (
     detector: FocusDetector,
     focus: number[],
@@ -189,22 +236,9 @@ export function createFocusAnalyser(deps: FocusAnalyseDeps): FocusAnalyser {
   }
 
   const analyse = async (input: FocusAnalyseInput): Promise<FocusAnalysis> => {
-    const maloi = await deps.lib.readMaloi(input.maloiPath).catch((cause: unknown) => {
-      const message = cause instanceof Error ? cause.message : String(cause)
-      throw appError('VALIDATION', `Could not read the .maloi file: ${message}`, {
-        path: input.maloiPath
-      })
-    })
-    for (const warning of maloi.warnings) deps.log?.(`[focus] ${input.maloiPath}: ${warning}`)
-    if (maloi.focus.length === 0) return { outcome: 'noFocusClasses', ranges: [] }
-    await deps.checkModelPath(maloi.onnxPath)
-    const [maloiMtime, onnxMtime] = await Promise.all([
-      deps.mtimeMs(input.maloiPath),
-      deps.mtimeMs(maloi.onnxPath)
-    ])
-    const key = `${input.maloiPath}|${maloiMtime}|${maloi.onnxPath}|${onnxMtime}`
-    const detector = await detectorFor(key, maloi)
-    const samples = await scan(detector, maloi.focus, input)
+    const prepared = await prepareDetector(input.maloiPath)
+    if (prepared === null) return { outcome: 'noFocusClasses', ranges: [] }
+    const samples = await scan(prepared.detector, prepared.focus, input)
     if (samples === null) return { outcome: 'cancelled', ranges: [] }
     const segments = deps.lib.groupSegments(samples, {
       stepSec: FOCUS_STEP_SEC,
@@ -214,11 +248,82 @@ export function createFocusAnalyser(deps: FocusAnalyseDeps): FocusAnalyser {
     return { outcome: 'done', ranges: segmentsToRanges(segments, input.durationMs) }
   }
 
+  /**
+   * Fast single-range search (key K): scans forward from second 0 for the first focus second
+   * (the start), then backward from the last second for the last one (the end) — one contiguous
+   * range, even across internal gaps, without analysing the seconds in between.
+   */
+  const quickFind = async (input: FocusQuickFindInput): Promise<FocusQuickFindResult> => {
+    const prepared = await prepareDetector(input.maloiPath)
+    if (prepared === null) return { outcome: 'noFocusClasses', range: null }
+    const { detector, focus } = prepared
+    const totalSec = Math.max(0, Math.ceil(input.durationMs / 1000) - 1)
+    const totalFrames = totalSec + 1
+    let checked = 0
+
+    /** `null` means the seek landed past the end of the video. */
+    const isFocusAt = async (atSec: number): Promise<boolean | null> => {
+      const data = await input.frameAt({
+        inputSize: detector.inputSize,
+        kind: detector.kind,
+        atSec,
+        signal: input.signal
+      })
+      checked += 1
+      input.onProgress({
+        requestId: input.requestId,
+        doneSec: Math.min(checked, totalFrames),
+        totalSec: totalFrames
+      })
+      if (data === null) return null
+      const frame = { data, width: detector.inputSize, height: detector.inputSize }
+      const boxes = await detector.detect(frame).catch((cause: unknown) => {
+        const message = cause instanceof Error ? cause.message : String(cause)
+        throw appError('INTERNAL', `Detection failed at ${atSec}s: ${message}`)
+      })
+      return deps.lib.hasFocusClass(boxes, focus)
+    }
+
+    let start: number | null = null
+    for (let sec = 0; sec <= totalSec; sec += 1) {
+      if (input.signal.aborted) return { outcome: 'cancelled', range: null }
+      const focusHere = await isFocusAt(sec)
+      if (input.signal.aborted) return { outcome: 'cancelled', range: null }
+      if (focusHere === null) break
+      if (focusHere) {
+        start = sec
+        break
+      }
+    }
+    if (start === null) return { outcome: 'done', range: null }
+
+    let end = start
+    for (let sec = totalSec; sec > start; sec -= 1) {
+      if (input.signal.aborted) return { outcome: 'cancelled', range: null }
+      const focusHere = await isFocusAt(sec)
+      if (input.signal.aborted) return { outcome: 'cancelled', range: null }
+      if (focusHere === true) {
+        end = sec
+        break
+      }
+    }
+    const [range] = segmentsToRanges([{ startSec: start, endSec: end + 1 }], input.durationMs)
+    return { outcome: 'done', range: range ?? null }
+  }
+
   return {
     async analyse(input) {
       clearIdle()
       try {
         return await analyse(input)
+      } finally {
+        if (cached !== null) armIdle()
+      }
+    },
+    async quickFind(input) {
+      clearIdle()
+      try {
+        return await quickFind(input)
       } finally {
         if (cached !== null) armIdle()
       }

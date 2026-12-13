@@ -8,6 +8,7 @@ const actions = () => ({
   restart: vi.fn(),
   openCutter: vi.fn(),
   focusCut: vi.fn(),
+  quickFocusFind: vi.fn(),
   chooseModel: vi.fn(),
   setFlags: vi.fn(),
   patchSettings: vi.fn(),
@@ -39,6 +40,18 @@ describe('buildTriageMenus', () => {
   it('disables the cut without an item or while running', () => {
     expect(find(make({ hasItem: false }), 'Cut by focus classes (L)')?.disabled).toBe(true)
     expect(find(make({ focusRunning: true }), 'Cut by focus classes (L)')?.disabled).toBe(true)
+  })
+
+  it('has the quick focus find entry in the File menu', () => {
+    const input = make()
+    expect(find(input, 'Quick select by focus (K)')?.disabled).toBe(false)
+    find(input, 'Quick select by focus (K)')?.onClick()
+    expect(input.actions.quickFocusFind).toHaveBeenCalledOnce()
+  })
+
+  it('disables the quick focus find without an item or while running', () => {
+    expect(find(make({ hasItem: false }), 'Quick select by focus (K)')?.disabled).toBe(true)
+    expect(find(make({ focusRunning: true }), 'Quick select by focus (K)')?.disabled).toBe(true)
   })
 
   it('keeps the toggles working', () => {
