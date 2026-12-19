@@ -1,5 +1,5 @@
 /** Image Triage workspace (image-triage.md): strips, status line, keys, timer, crop and zoom. */
-import { useEffect, useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import Typography from '@mui/material/Typography'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import { basename, dirname } from '@shared/core/paths'
@@ -16,7 +16,15 @@ import ZoomViewer from '../../components/ZoomViewer/ZoomViewer'
 import ControlsBar from './ControlsBar'
 import ImageTile from './ImageTile'
 import { measureImage } from './imageSize'
-import { HistoryColumn, HistoryGrid, HistoryRow, MainStrip, Root, StatusLine } from './ImageTriageScreen.styled'
+import {
+  HistoryColumn,
+  HistoryGrid,
+  HistoryRow,
+  MainStrip,
+  Root,
+  StatusLine,
+  TileSlot
+} from './ImageTriageScreen.styled'
 import {
   applyCropResult,
   cropNext,
@@ -34,7 +42,10 @@ import {
   isAnimatedFormat,
   mainStripItems,
   sendConfirmMessage,
-  statusParts
+  slideDeltas,
+  slideDurationMs,
+  statusParts,
+  type TileRect
 } from './logic'
 
 interface Overlay {
@@ -54,14 +65,19 @@ function useSeedFromSettings(): void {
   }, [cfg, dispatch])
 }
 
-function useTimer(): void {
+/** `onAutoAdvance` fires synchronously right before each tick, so the caller can mark the
+ * strip change that follows (whenever the move IPC resolves) as one to animate. */
+function useTimer(onAutoAdvance: () => void): void {
   const dispatch = useAppDispatch()
   const { running, intervalMs } = useAppSelector((s) => selectImageTriage(s).timer)
   useEffect(() => {
     if (!running) return undefined
-    const id = window.setInterval(() => void dispatch(timerTick()), intervalMs)
+    const id = window.setInterval(() => {
+      onAutoAdvance()
+      void dispatch(timerTick())
+    }, intervalMs)
     return () => window.clearInterval(id)
-  }, [running, intervalMs, dispatch])
+  }, [running, intervalMs, dispatch, onAutoAdvance])
 }
 
 function History({ title, items }: { title: string; items: ReturnType<typeof historyItems> }) {
@@ -86,10 +102,48 @@ export default function ImageTriageScreen() {
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [confirmSend, setConfirmSend] = useState(false)
   useSeedFromSettings()
-  useTimer()
+
+  const stripRef = useRef<HTMLDivElement | null>(null)
+  const tileRefs = useRef(new Map<string, HTMLDivElement>())
+  const prevRectsRef = useRef(new Map<string, TileRect>())
+  const pendingAutoAdvance = useRef(false)
+  const markAutoAdvance = useCallback(() => {
+    pendingAutoAdvance.current = true
+  }, [])
+  useTimer(markAutoAdvance)
 
   const current = currentItem(s)
   const strip = useMemo(() => mainStripItems(s.items, s.cursor, visible), [s.items, s.cursor, visible])
+
+  // Auto-advance (spec image-triage.md §4.3): slide each tile into its new slot (FLIP) instead
+  // of letting it jump, so "the second photo arrives at the first" reads as motion, not a cut.
+  useLayoutEffect(() => {
+    const animate = pendingAutoAdvance.current
+    pendingAutoAdvance.current = false
+    const nextRects = new Map<string, TileRect>()
+    for (const item of strip) {
+      const el = tileRefs.current.get(item.id)
+      if (el === undefined) continue
+      const rect = el.getBoundingClientRect()
+      nextRects.set(item.id, { left: rect.left, width: rect.width })
+    }
+    const containerRight = stripRef.current?.getBoundingClientRect().right
+    if (animate && containerRight !== undefined) {
+      const deltas = slideDeltas(strip.map((item) => item.id), prevRectsRef.current, nextRects, containerRight)
+      const duration = slideDurationMs(s.timer.intervalMs)
+      for (const item of strip) {
+        const el = tileRefs.current.get(item.id)
+        const dx = deltas.get(item.id)
+        if (el === undefined || dx === undefined) continue
+        el.style.transition = 'none'
+        el.style.transform = `translateX(${dx}px)`
+        void el.offsetWidth // force layout so the reset below is a real transition, not a no-op
+        el.style.transition = `transform ${duration}ms ease`
+        el.style.transform = 'translateX(0)'
+      }
+    }
+    prevRectsRef.current = nextRects
+  }, [strip, s.timer.intervalMs])
   const left = useMemo(() => historyItems(s.items, s.cursor, visible, 'left'), [s.items, s.cursor, visible])
   const right = useMemo(() => historyItems(s.items, s.cursor, visible, 'right'), [s.items, s.cursor, visible])
   const status = statusParts(s.items, s.cursor, s.root)
@@ -147,15 +201,22 @@ export default function ImageTriageScreen() {
       <StatusLine data-testid="status-line" $animated={current !== null && isAnimatedFormat(current.name)}>
         {s.sessionId === null ? 'Open a folder (or drop one here) to start' : `${status.size}${status.size ? '   ' : ''}${status.path}  ${status.counter}`}
       </StatusLine>
-      <MainStrip aria-label="Main strip">
+      <MainStrip aria-label="Main strip" ref={stripRef}>
         {strip.map((item, index) => (
-          <ImageTile
+          <TileSlot
             key={item.id}
-            item={item}
-            onLeftClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'left', itemId: item.id }))}
-            onRightClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'right', itemId: item.id }))}
-            minHeight={200}
-          />
+            ref={(el: HTMLDivElement | null) => {
+              if (el === null) tileRefs.current.delete(item.id)
+              else tileRefs.current.set(item.id, el)
+            }}
+          >
+            <ImageTile
+              item={item}
+              onLeftClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'left', itemId: item.id }))}
+              onRightClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'right', itemId: item.id }))}
+              minHeight={200}
+            />
+          </TileSlot>
         ))}
         {s.status === 'opening' && <Typography>Scanning... {s.scan?.matched ?? 0} images</Typography>}
         {empty && <Typography>No images in this folder.</Typography>}

@@ -58,6 +58,40 @@ export function mainStripItems(items: readonly TriageItem[], cursor: number, cou
   return out
 }
 
+// ---- auto-advance slide (FLIP) -----------------------------------------------------------
+
+export interface TileRect {
+  left: number
+  width: number
+}
+
+/** Cap a soft, visible slide to a sane range regardless of the configured auto-advance interval. */
+export function slideDurationMs(intervalMs: number): number {
+  return Math.max(150, Math.min(intervalMs, 450))
+}
+
+/**
+ * FLIP delta for each strip tile: a tile that was already on screen slides from its previous
+ * slot; one that just entered (no previous rect, e.g. the timer pushed it into view) slides in
+ * from the strip's right edge. Zero deltas are omitted: nothing to animate.
+ */
+export function slideDeltas(
+  ids: readonly string[],
+  prevRects: ReadonlyMap<string, TileRect>,
+  nextRects: ReadonlyMap<string, TileRect>,
+  containerRight: number
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const id of ids) {
+    const next = nextRects.get(id)
+    if (next === undefined) continue
+    const prev = prevRects.get(id)
+    const dx = prev !== undefined ? prev.left - next.left : containerRight - next.left
+    if (dx !== 0) out.set(id, dx)
+  }
+  return out
+}
+
 /** Newest first, from `[cursor - 100, cursor + stripCount)` by descending index. */
 export function historyItems(
   items: readonly TriageItem[],

@@ -59,6 +59,7 @@ import {
   boxesReclassed,
   classRemoved,
   hideTagsToggled,
+  recursiveToggled,
   selectRecognition
 } from './recognitionSlice'
 import {
@@ -114,7 +115,7 @@ export default function RecognitionScreen() {
     try {
       const picked = await call('app:openDirectoryDialog', { title: 'Open a folder of images' })
       if (picked.canceled || picked.path === null) return
-      void dispatch(openRecognitionFolder({ dir: picked.path, recursive: false }))
+      void dispatch(openRecognitionFolder({ dir: picked.path, recursive: state.recursive }))
     } catch (error: unknown) {
       toast.apiError(error, 'Opening the folder')
     }
@@ -253,6 +254,15 @@ export default function RecognitionScreen() {
         >
           Clean Name
         </Button>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={state.recursive}
+              onChange={() => dispatch(recursiveToggled())}
+            />
+          }
+          label="Recursive"
+        />
         <FormControlLabel
           control={
             <Checkbox

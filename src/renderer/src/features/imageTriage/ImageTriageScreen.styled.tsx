@@ -22,7 +22,16 @@ export const MainStrip = styled(Box)(({ theme }) => `
     display: flex;
     gap: ${theme.spacing(0.5)};
     padding: ${theme.spacing(0.5)};
+    overflow: hidden;
 `)
+
+/** One slot of the main strip: wraps a tile so auto-advance can slide it (FLIP), without
+ * `ImageTile` itself knowing about the animation. */
+export const TileSlot = styled(Box)`
+    flex: 1;
+    min-width: 0;
+    display: flex;
+`
 
 export const HistoryRow = styled(Box)(({ theme }) => `
     display: flex;

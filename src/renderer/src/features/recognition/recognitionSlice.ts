@@ -97,6 +97,10 @@ const recognitionSlice = createSlice({
     hideTagsToggled(state) {
       state.hideTags = !state.hideTags
     },
+    /** "Recursive" checkbox: takes effect on the next Open Folder / drop (spec §4.1). */
+    recursiveToggled(state) {
+      state.recursive = !state.recursive
+    },
     autoReviewStarted(state) {
       state.autoReview = true
       state.autoReviewStop = null
@@ -164,6 +168,7 @@ export const {
   positionSet,
   configLoaded,
   hideTagsToggled,
+  recursiveToggled,
   autoReviewStarted,
   autoReviewStopped,
   manualBoxesSet,
