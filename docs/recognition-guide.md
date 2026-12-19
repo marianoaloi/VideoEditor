@@ -2,7 +2,8 @@
 
 Recognition is the workspace for building/reviewing YOLO object-detection datasets: open a
 folder of images, draw and class bounding boxes, optionally let an ONNX model pre-predict them,
-and accept/ignore each image into a standard `images/` + `labels/` dataset layout.
+and accept/ignore each image into a YOLO train/test dataset layout under `tmp/`
+(`tmp/train/images` + `tmp/train/labels`, `tmp/test/images` + `tmp/test/labels`).
 
 This guide covers the three things you asked about — classes, key bindings, and the AI
 model/media — plus a direct answer about reusing an existing YOLO dataset folder.
@@ -11,11 +12,11 @@ model/media — plus a direct answer about reusing an existing YOLO dataset fold
 
 Click **Open Folder** (top-left of the Recognition tab) and pick a directory. Recognition then:
 
-- Scans that directory's **top level only** — there is currently no UI toggle for a recursive
-  scan (it's always off).
+- Scans that directory's **top level only**, unless you tick **Recursive** in the toolbar first.
+  The checkbox applies to the next folder you open, not to the one already open.
 - Lists image files (`.jpg`, `.png`, `.gif`, etc.) that are **at least 1 KB**; smaller files are
   skipped.
-- Skips subfolders literally named `images`, `labels`, `ignore` and `.mediamaloi` at the top
+- Skips subfolders literally named `tmp`, `images`, `labels`, `ignore` and `.mediamaloi` at the top
   level — those are Recognition's **own** output folders, not input.
 - Automatically expands any animated `.gif` into one `.jpg` per frame, renaming the original to
   `<name>.gif.oldmotion`.
@@ -29,9 +30,10 @@ in order, the moment you open a folder:
 1. `<the folder you opened>/config.config`
 2. `<the parent of that folder>/config.config`
 
-**There is currently no in-app file picker for this** — if neither location has the file, the
-class list simply stays empty (no class buttons, no class-key bindings) for that session. Put
-the file in one of those two places before opening the folder.
+If neither location has the file, Recognition keeps the classes it already had (none, on a fresh
+start). Click **Load Config…** in the toolbar to pick a config file from anywhere; it is enabled
+once a folder is open. Images already on screen were read without those classes, so press `2` on
+them to reload their boxes.
 
 ### Format
 
@@ -66,7 +68,7 @@ combinations (`Ctrl+Q`) are **not** useful here — only the bare key is read.
 toolbar (but the built-in still wins; the class button becomes unreachable by keyboard):
 
 ```
-A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
+A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+F, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
 ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 ```
 
@@ -74,7 +76,8 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 
 | Key(s) | Action |
 |---|---|
-| `→` / `Space` / `F` | Accept the current image (writes `images/`+`labels/`) and advance |
+| `→` / `Space` / `F` | Accept the current image into the train split (`tmp/train/images`+`tmp/train/labels`) and advance |
+| `Ctrl+F` | Accept the current image into the test split (`tmp/test/images`+`tmp/test/labels`) and advance |
 | `←` / `↓` / `A` | Undo the previous accept/ignore and step back |
 | `↑` / `I` / `Z` | Ignore the current image (moves it to `ignore/`) |
 | `1` | Re-run AI on the active image (clears boxes, predicts, copies AI → manual) |
@@ -86,7 +89,7 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | `Ctrl+S` / `Ctrl+Shift+S` | Open the zoom/inspect window |
 | `Ctrl+D` | Copy the active image's boxes to the next image |
 | `Ctrl+Shift+D` | Copy the active image's boxes to the previous image |
-| `Ctrl+Shift+F` | Copy AI boxes to manual, then accept and advance |
+| `Ctrl+Shift+F` | Copy AI boxes to manual, then accept (train split) and advance |
 | *your class key* | With a box just drawn: add it with that class. With nothing drawn: remove every box of that class from the active image |
 | *(drag on the image)* | Draw a box (click a class button/key afterward to commit it, or it's discarded) |
 | *(click an existing box)* | Open the re-class/delete dialog for that box |
@@ -129,8 +132,7 @@ To use it:
    ```
 2. Put the resulting `best.onnx` somewhere on disk and point `config.config`'s `onnxModel` field
    at its **absolute path** (see §2's example).
-3. Re-open the folder (or make sure `config.config` was in place before you opened it) so the
-   path gets loaded.
+3. Re-open the folder, or pick the file with **Load Config…**, so the path gets loaded.
 
 Without `onnxModel` set, pressing `1` (Re-run AI) shows a "No AI model is configured" warning,
 and Auto Review will stop immediately on the first image (it treats "no AI prediction" as an
@@ -142,52 +144,36 @@ input). A model exported some other way will likely load but predict nonsense or
 
 ## 5. Your folder: `C:\Users\maria\Downloads\j3\carga\carga`
 
-Short answer: **not directly, as-is** — but it's an easy fix. Here's why and what to do.
+Short answer: **yes — open `carga\carga\images`**, not `carga\carga`.
 
 Your folder has the standard YOLO layout: `carga\carga\images\*.jpg` and a **sibling**
-`carga\carga\labels\*.txt`. Recognition expects something different:
+`carga\carga\labels\*.txt`:
 
 - If you **open `carga\carga`** itself: Recognition skips any top-level subfolder named
-  `images`/`labels`/`ignore` (it treats those as its *own* output, not input) — so it will find
+  `tmp`/`images`/`labels`/`ignore` (it treats those as its *own* output, not input) — so it will find
   **zero images** and show "No images in this folder".
-- If you **open `carga\carga\images`** directly: Recognition *will* list your images, and it
-  auto-loads each one's labels the first time it's shown (no key press needed — see §6). But it
-  looks for a `.txt` file in the **same folder as the image** (a "sidecar"), not in a separate
-  `labels/` folder. Since your `.txt` files live in the sibling `labels\` folder, nothing will
-  load automatically — every image will show up with no boxes until you press `1` (predict) or
-  draw by hand.
+- If you **open `carga\carga\images`** directly: Recognition lists your images and loads each
+  one's boxes from the sibling `labels\` folder the first time it's shown (see §6). There is
+  nothing to copy or press.
 
-**To actually review your existing labels in Recognition:**
-
-1. Copy (don't just move, in case something goes wrong) every `.txt` file from
-   `carga\carga\labels\` into `carga\carga\images\`, so each image has its label sitting right
-   next to it (`images\pic001.jpg` + `images\pic001.txt`).
-2. Open `carga\carga\images` as the Recognition folder. Each image's boxes now load
-   automatically as it's shown — no extra step needed.
-3. Accepting an image from here will create a **new** `images\images\` and `images\labels\`
-   under the folder you opened (Recognition always writes `<root>/images/` and `<root>/labels/`
-   relative to whatever root you opened) — it will **not** write back into your original
-   `carga\carga\labels\`. Plan for that nesting, or move things around afterward.
-
-If you'd rather I script the sidecar copy, or adjust Recognition to read a sibling `labels/`
-folder directly (a real, reasonable change — just not built yet), say so and I'll do it as a
-follow-up.
+Accepting an image from here moves it into a **new** `images\tmp\train\` (or `images\tmp\test\`)
+under the folder you opened: Recognition always writes `<root>/tmp/<split>/images/` and
+`<root>/tmp/<split>/labels/`, relative to whatever root you opened. Your original
+`carga\carga\labels\` is only read: its files are neither updated nor removed.
 
 ## 6. Auto-loading labels
 
 The first time an image becomes visible (on opening the folder, or when you scroll/navigate to
-it), Recognition automatically reads its sidecar `.txt` in the background and fills in the boxes
-— you don't need to press `2`. This only happens **once per image**: after that, its boxes are
+it), Recognition automatically reads its label file in the background and fills in the boxes
+— you don't need to press `2`. It looks for `<name>.txt` next to the image first; if there is none
+and the image is in a folder named `images`, it reads `<name>.txt` from the `labels` folder beside
+it. This only happens **once per image**: after that, its boxes are
 considered "loaded" (even if the load found none), so your edits are never silently overwritten.
 Key `2` still works as a manual **re**-load if you want to discard edits and pull the file's
 version back in.
 
 ## Known limitations (as of this version)
 
-- No in-app folder-recursive toggle, and no in-app `config.config` file picker (must be placed
-  in the opened folder or its parent before opening).
-- Reading a `labels/` folder as the source of truth (standard YOLO training layout) isn't
-  supported — Recognition only reads a same-folder sidecar `.txt`.
 - The zoom window's overlay (boxes, labels, drawing) is hidden while its preview rotation slider
   is non-zero; set it back to 0 to see/edit boxes there again.
 - "Hide tags" and the crop dialog's brightness/contrast/rotation sliders are preview-only and

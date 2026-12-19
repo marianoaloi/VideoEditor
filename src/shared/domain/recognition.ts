@@ -109,12 +109,17 @@ export const ReadRecognitionLabelsRequestSchema = z.object({
 })
 export type ReadRecognitionLabelsRequest = z.input<typeof ReadRecognitionLabelsRequestSchema>
 
+/** Which YOLO split an accepted image goes to (`<root>/tmp/<split>/{images,labels}`). */
+export const RecognitionSplitSchema = z.enum(['train', 'test'])
+export type RecognitionSplit = z.infer<typeof RecognitionSplitSchema>
+
 export const AcceptRecognitionImageRequestSchema = z.object({
   sessionId: IdSchema,
   path: AbsPathSchema,
   boxes: z.array(BoxSchema),
   /** Spec §4.4 step 1: accept on a `deleted` item runs ignore instead. */
-  deleted: z.boolean().default(false)
+  deleted: z.boolean().default(false),
+  split: RecognitionSplitSchema.default('train')
 })
 export type AcceptRecognitionImageRequest = z.input<typeof AcceptRecognitionImageRequestSchema>
 

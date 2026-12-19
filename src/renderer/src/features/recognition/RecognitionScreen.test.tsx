@@ -134,13 +134,13 @@ function install(): void {
     'recognition:openFolder': () => ({ ok: true, data: session }),
     'recognition:loadConfig': () => ({ ok: true, data: config }),
     'recognition:accept': (r) => {
-      const { path } = r as { path: string }
+      const { path, split } = r as { path: string; split: string }
       return {
         ok: true,
         data: {
           kind: 'accepted',
-          imagePath: path.replace('/in/', '/in/images/'),
-          labelPath: '/in/labels/x.txt'
+          imagePath: path.replace('/in/', `/in/tmp/${split}/images/`),
+          labelPath: `/in/tmp/${split}/labels/x.txt`
         }
       }
     },
@@ -274,6 +274,12 @@ function press(id: string): void {
   })
 }
 
+function allHandlersFor(id: string): { keys: readonly string[] } {
+  const binding = allHandlers().find((x) => x.id === id)
+  if (binding === undefined) throw new Error(`binding ${id} is not registered`)
+  return binding
+}
+
 beforeEach(() => {
   clearHandlers()
   install()
@@ -304,6 +310,58 @@ describe('Recognition screen', () => {
     expect(calls.map((c) => c.channel)).toContain('recognition:accept')
     expect(selectRecognition(store.getState()).items[0].status).toBe('accepted')
     expect(screen.getByTestId('item-label')).toHaveTextContent('/in/b.png 2/5')
+  })
+
+  /** The `split` of every `recognition:accept` request sent so far. */
+  const acceptSplits = (): unknown[] =>
+    calls
+      .filter((c) => c.channel === 'recognition:accept')
+      .map((c) => (c.request as { split?: unknown }).split)
+
+  it('F / ArrowRight / Space / Next button send split "train"', async () => {
+    const store = await mountAndOpen()
+    const next = allHandlersFor('recognition.next')
+    expect(next.keys).toEqual(expect.arrayContaining(['F', 'ArrowRight', 'Space']))
+    expect(next.keys).not.toContain('Ctrl+F')
+    press('recognition.next')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    expect(acceptSplits()).toEqual(['train'])
+    expect(selectRecognition(store.getState()).items[0].path).toBe('/in/tmp/train/images/a.png')
+  })
+
+  it('the Next button sends split "train"', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    await user.click(screen.getByRole('button', { name: 'Next (→)' }))
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    expect(acceptSplits()).toEqual(['train'])
+  })
+
+  it('Ctrl+F sends split "test" and advances', async () => {
+    const store = await mountAndOpen()
+    expect(allHandlersFor('recognition.nextTest').keys).toEqual(['Ctrl+F'])
+    press('recognition.nextTest')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    expect(acceptSplits()).toEqual(['test'])
+    expect(selectRecognition(store.getState()).items[0]).toMatchObject({
+      status: 'accepted',
+      path: '/in/tmp/test/images/a.png'
+    })
+    expect(screen.getByTestId('item-label')).toHaveTextContent('/in/b.png 2/5')
+  })
+
+  it('Prev restores an image accepted into the test split', async () => {
+    const store = await mountAndOpen()
+    press('recognition.nextTest')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    press('recognition.prev')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(0))
+    expect(selectRecognition(store.getState()).items[0]).toMatchObject({
+      status: 'pending',
+      path: '/in/a.png'
+    })
+    const restore = calls.find((c) => c.channel === 'recognition:restore')
+    expect(restore?.request).toMatchObject({ path: '/in/tmp/test/images/a.png' })
   })
 
   it('Ignore moves the current image to ignore/ and advances', async () => {
@@ -477,6 +535,9 @@ describe('Recognition key table (Phase 6)', () => {
     press('recognition.copyAiThenNext')
     await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
     expect(selectRecognition(store.getState()).items[0]).toMatchObject({ status: 'accepted' })
+    expect(allHandlersFor('recognition.copyAiThenNext').keys).toContain('Ctrl+Shift+F')
+    const accepts = calls.filter((c) => c.channel === 'recognition:accept')
+    expect(accepts.map((c) => (c.request as { split?: unknown }).split)).toEqual(['train'])
   })
 
   it('pressing a configured class key behaves like clicking its button', async () => {
@@ -561,6 +622,8 @@ describe('Recognition auto-review (spec §4.7)', () => {
     expect(state.autoReviewStop).toMatchObject({ kind: 'class', position: 2 })
     expect(state.items[0].status).toBe('accepted')
     expect(state.items[1].status).toBe('accepted')
+    const accepts = calls.filter((c) => c.channel === 'recognition:accept')
+    expect(accepts.map((c) => (c.request as { split?: unknown }).split)).toEqual(['train', 'train'])
   })
 
   it('Prev turns auto-review off (spec §4.4)', async () => {
@@ -1028,6 +1091,21 @@ describe('Recognition auto-loads a visible item label on first show', () => {
       ])
     })
     expect(calls.map((c) => c.channel)).toContain('recognition:readLabels')
+  })
+
+  it('knows the classes before reading any label, so no box is dropped on a first open', async () => {
+    handlers['recognition:openFolder'] = () => ({
+      ok: true,
+      data: { ...session, items: session.items.map((i) => ({ ...i, manualBoxes: null })) }
+    })
+    await mountAndOpen()
+    await waitFor(() =>
+      expect(calls.map((c) => c.channel)).toContain('recognition:readLabels')
+    )
+    const counts = calls
+      .filter((c) => c.channel === 'recognition:readLabels')
+      .map((c) => (c.request as { classCount: number }).classCount)
+    expect(new Set(counts)).toEqual(new Set([config.classes.length]))
   })
 
   it('never re-fetches once an item is loaded (even if loaded as an empty array)', async () => {

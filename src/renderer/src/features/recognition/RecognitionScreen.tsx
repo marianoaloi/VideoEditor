@@ -207,7 +207,8 @@ export default function RecognitionScreen() {
 
   useRecognitionKeys(
     {
-      next: () => void dispatch(acceptCurrent()),
+      next: () => void dispatch(acceptCurrent('train')),
+      nextTest: () => void dispatch(acceptCurrent('test')),
       prev: () => void dispatch(restorePrevious()),
       ignore: () => void dispatch(ignoreCurrent()),
       rerunAi: () => void dispatch(rerunAi()),
@@ -256,10 +257,7 @@ export default function RecognitionScreen() {
         </Button>
         <FormControlLabel
           control={
-            <Checkbox
-              checked={state.recursive}
-              onChange={() => dispatch(recursiveToggled())}
-            />
+            <Checkbox checked={state.recursive} onChange={() => dispatch(recursiveToggled())} />
           }
           label="Recursive"
         />
@@ -323,7 +321,11 @@ export default function RecognitionScreen() {
         <Button size="small" onClick={() => void dispatch(restorePrevious())}>
           Prev (←)
         </Button>
-        <Button size="small" variant="contained" onClick={() => void dispatch(acceptCurrent())}>
+        <Button
+          size="small"
+          variant="contained"
+          onClick={() => void dispatch(acceptCurrent('train'))}
+        >
           Next (→)
         </Button>
         <DescriptionLabel data-testid="item-label" variant="body2">
@@ -398,7 +400,9 @@ export default function RecognitionScreen() {
             )
           }}
           onRemoveBox={(boxId) =>
-            dispatch(boxRemoved({ index: activeItemIndex(state.position, state.activePanel), boxId }))
+            dispatch(
+              boxRemoved({ index: activeItemIndex(state.position, state.activePanel), boxId })
+            )
           }
         />
       )}

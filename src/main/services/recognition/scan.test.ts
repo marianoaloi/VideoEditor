@@ -43,4 +43,29 @@ describe('scanRecognitionFolder (spec §4.1)', () => {
     const items = await scanRecognitionFolder({ root: base, recursive: true, newId })
     expect(items).toHaveLength(2)
   })
+
+  it('skips the root tmp/ output folder (both splits), plus images/, labels/ and ignore/, when recursing', async () => {
+    await writeFile(path.join(base, 'a.png'), Buffer.alloc(2000))
+    await mkdir(path.join(base, 'sub'), { recursive: true })
+    await writeFile(path.join(base, 'sub', 'c.png'), Buffer.alloc(2000))
+    for (const dir of [
+      path.join('tmp', 'train', 'images'),
+      path.join('tmp', 'test', 'images'),
+      'images',
+      'labels',
+      'ignore'
+    ]) {
+      await mkdir(path.join(base, dir), { recursive: true })
+      await writeFile(path.join(base, dir, 'skipped.png'), Buffer.alloc(2000))
+    }
+    const items = await scanRecognitionFolder({ root: base, recursive: true, newId })
+    expect(items.map((i) => i.name)).toEqual(['a.png', 'c.png'])
+  })
+
+  it('only skips tmp/ at the root: a nested tmp folder is still scanned', async () => {
+    await mkdir(path.join(base, 'sub', 'tmp'), { recursive: true })
+    await writeFile(path.join(base, 'sub', 'tmp', 'kept.png'), Buffer.alloc(2000))
+    const items = await scanRecognitionFolder({ root: base, recursive: true, newId })
+    expect(items.map((i) => i.name)).toEqual(['kept.png'])
+  })
 })

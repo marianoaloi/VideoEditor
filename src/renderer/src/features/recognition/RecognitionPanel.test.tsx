@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Box, RecognitionItem } from '@shared/domain/recognition'
-import type { PendingBoxModel } from '../../components/RecognitionCanvas/boxSelection'
+import { EMPTY_PENDING_BOX } from '../../components/RecognitionCanvas/boxSelection'
 import RecognitionPanel from './RecognitionPanel'
 
 // AnnotationStage is Konva-based (needs a real canvas); stub it like RecognitionScreen.test.tsx
@@ -19,8 +19,6 @@ vi.mock('../../components/CropDialog/hooks', () => ({
     error: false
   })
 }))
-
-const pending: PendingBoxModel = { rect: null }
 
 function box(id: string, classId: number): Box {
   return { id, classId, cx: 0.5, cy: 0.5, w: 0.1, h: 0.1, confidence: 1, source: 'user' }
@@ -48,7 +46,7 @@ describe('RecognitionPanel class count bar', () => {
         item={item([])}
         index={0}
         active={false}
-        pending={pending}
+        pending={EMPTY_PENDING_BOX}
         hideTags={false}
         classNameById={classNameById}
         onActivate={() => {}}
@@ -68,7 +66,7 @@ describe('RecognitionPanel class count bar', () => {
         item={item([box('1', 1), box('2', 0), box('3', 0)])}
         index={0}
         active={false}
-        pending={pending}
+        pending={EMPTY_PENDING_BOX}
         hideTags={false}
         classNameById={classNameById}
         onActivate={() => {}}
@@ -90,7 +88,7 @@ describe('RecognitionPanel class count bar', () => {
         item={item([box('1', 0)])}
         index={0}
         active={false}
-        pending={pending}
+        pending={EMPTY_PENDING_BOX}
         hideTags={true}
         classNameById={classNameById}
         onActivate={() => {}}

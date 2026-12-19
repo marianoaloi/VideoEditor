@@ -1,6 +1,6 @@
 /** Recognition workspace: open a real folder, Next/Ignore/Prev move real files on disk. */
 import { expect, test } from '@playwright/test'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { launchApp, type E2eApp } from './support/launch'
@@ -50,11 +50,18 @@ test('open folder through the UI; images load over media://', async () => {
     .toBe(true)
 })
 
-test('Next accepts p1.png into images/+labels/, converting it to JPEG', async () => {
+const trainImages = join('tmp', 'train', 'images')
+const trainLabels = join('tmp', 'train', 'labels')
+const testImages = join('tmp', 'test', 'images')
+const testLabels = join('tmp', 'test', 'labels')
+
+test('Next accepts p1.png into tmp/train/images+labels, converting it to JPEG', async () => {
   await e2e.page.keyboard.press('ArrowRight')
   await expect(label()).toContainText('p2.png')
-  expect(files('images')).toEqual(['p1.jpg'])
-  expect(files('labels')).toEqual(['p1.txt'])
+  expect(files(trainImages)).toEqual(['p1.jpg'])
+  expect(files(trainLabels)).toEqual(['p1.txt'])
+  expect(existsSync(join(dir, 'images'))).toBe(false)
+  expect(existsSync(join(dir, 'labels'))).toBe(false)
   expect(existsSync(join(dir, 'p1.png'))).toBe(false)
 })
 
@@ -72,6 +79,26 @@ test('Prev undoes the ignore and moves p2.png back to the root', async () => {
   expect(existsSync(join(dir, 'p2.png'))).toBe(true)
 })
 
+test('Ctrl+F accepts p2 into tmp/test, leaves tmp/train alone; Prev restores it', async () => {
+  await e2e.page.keyboard.press('Control+f')
+  await expect(label()).toContainText('p3.jpg')
+  expect(files(testImages)).toEqual(['p2.jpg'])
+  expect(files(testLabels)).toEqual(['p2.txt'])
+  expect(files(trainImages)).toEqual(['p1.jpg'])
+  expect(files(trainLabels)).toEqual(['p1.txt'])
+  expect(existsSync(join(dir, 'p2.png'))).toBe(false)
+
+  await e2e.page.keyboard.press('ArrowLeft')
+  await expect(label()).toContainText('p2.jpg')
+  expect(files(testImages)).toEqual([])
+  expect(files(testLabels)).toEqual([])
+  expect(existsSync(join(dir, 'p2.jpg'))).toBe(true)
+  expect(existsSync(join(dir, 'p2.txt'))).toBe(true) // the label came back as a root sidecar
+  expect(files(trainImages)).toEqual(['p1.jpg'])
+  expect(files(trainLabels)).toEqual(['p1.txt'])
+  expect(e2e.consoleErrors).toEqual([])
+})
+
 test('drawing a box and picking a class, then Next, writes it to the real label file', async () => {
   await expect(e2e.page.getByRole('button', { name: 'person [Q]' })).toBeVisible()
   const stage = e2e.page.getByTestId('annotation-stage').first()
@@ -86,7 +113,7 @@ test('drawing a box and picking a class, then Next, writes it to the real label 
 
   await e2e.page.keyboard.press('ArrowRight') // Next: accept p2.png with the drawn box
   await expect(label()).toContainText('p3.jpg')
-  const labelText = readFileSync(join(dir, 'labels', 'p2.txt'), 'utf8').trim()
+  const labelText = readFileSync(join(dir, trainLabels, 'p2.txt'), 'utf8').trim()
   expect(labelText.split('\n')).toHaveLength(1)
   expect(labelText.startsWith('0 ')).toBe(true) // classId 0 = person
 })
@@ -290,5 +317,36 @@ test.describe('a pre-existing label sidecar auto-loads without pressing 2', () =
     await e2e.page.keyboard.press('Control+s')
     await expect(e2e.page.getByTestId('recognition-zoom-box')).toHaveCount(1)
     await e2e.page.keyboard.press('Escape')
+  })
+})
+
+test.describe('a YOLO dataset opens with its boxes as the first folder of a fresh app', () => {
+  let fresh: E2eApp
+  let dataset: string
+
+  test.beforeAll(async () => {
+    dataset = makeTempDir('ve-e2e-recognition-yolo-')
+    for (const sub of ['images', 'labels']) mkdirSync(join(dataset, sub))
+    makeImage(join(dataset, 'images', 'a.png'), 'a', 640, 480)
+    writeFileSync(join(dataset, 'labels', 'a.txt'), '1 0.500000 0.500000 0.200000 0.200000\n')
+    const classes = ['person', 'car'].map((name, id) => ({ id, class: name }))
+    writeFileSync(join(dataset, 'config.config'), JSON.stringify({ classes }))
+    // Its own app: the shared one still holds the classes of the folders opened before.
+    fresh = await launchApp()
+  })
+  test.afterAll(async () => {
+    await fresh?.close()
+    if (dataset) removeDir(dataset)
+  })
+
+  test('opening images/ shows the box from labels/', async () => {
+    await fresh.goTo('Recognition')
+    await fresh.stubDirectoryDialog(join(dataset, 'images'))
+    await fresh.page.getByRole('button', { name: 'Open Folder' }).click()
+    await expect(fresh.page.getByTestId('item-label')).toContainText('a.png')
+    await fresh.page.getByTestId('item-label').click()
+    await fresh.page.keyboard.press('Control+s')
+    await expect(fresh.page.getByTestId('recognition-zoom-box')).toHaveCount(1)
+    expect(fresh.consoleErrors).toEqual([])
   })
 })

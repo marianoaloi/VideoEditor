@@ -1,5 +1,10 @@
 /** Recognition's open/accept/ignore/restore/tagging/auto-review thunks (spec §4.1, §4.3, §4.4, §4.7). */
-import type { AcceptRecognitionImageResult, Box, RecognitionItem } from '@shared/domain/recognition'
+import type {
+  AcceptRecognitionImageResult,
+  Box,
+  RecognitionItem,
+  RecognitionSplit
+} from '@shared/domain/recognition'
 import { cloneBoxes } from '@shared/core/boxMath'
 import { compareTags } from '@shared/core/compareTags'
 import { call, toSerializedError } from '../../app/api'
@@ -24,11 +29,9 @@ import {
 /** Loads `config.config`, if one can be found without prompting (spec §3.3). */
 export const loadRecognitionConfig = createAppAsyncThunk(
   'recognition/loadConfig',
-  async (_: void, { getState, dispatch }) => {
-    const state = selectRecognition(getState())
-    if (state.root === null) return
+  async (dir: string, { dispatch }) => {
     try {
-      const config = await call('recognition:loadConfig', { dir: state.root })
+      const config = await call('recognition:loadConfig', { dir })
       dispatch(configLoaded({ classes: config.classes, onnxModel: config.onnxModel ?? null }))
     } catch {
       // No config.config next to or above this folder: classes stay empty until one is picked
@@ -95,8 +98,9 @@ export const openRecognitionFolder = createAppAsyncThunk(
     try {
       const session = await call('recognition:openFolder', arg)
       const items = await expandGifs(session.sessionId, session.items)
+      // Before the items show: that loads their labels, and boxes of unknown classes are dropped.
+      await dispatch(loadRecognitionConfig(session.root))
       dispatch(folderOpened({ ...session, items }))
-      void dispatch(loadRecognitionConfig())
       return
     } catch (error: unknown) {
       const serialized = toSerializedError(error)
@@ -108,7 +112,7 @@ export const openRecognitionFolder = createAppAsyncThunk(
 
 export const acceptCurrent = createAppAsyncThunk(
   'recognition/acceptCurrent',
-  async (_: void, { getState, dispatch }) => {
+  async (split: RecognitionSplit, { getState, dispatch }) => {
     const state = selectRecognition(getState())
     const item = currentItem(state.items, state.position)
     if (state.sessionId === null || item === null) return
@@ -117,7 +121,8 @@ export const acceptCurrent = createAppAsyncThunk(
         sessionId: state.sessionId,
         path: item.path,
         boxes: item.manualBoxes ?? [],
-        deleted: item.deleted
+        deleted: item.deleted,
+        split
       })
       const updated: RecognitionItem = { ...item, path: result.imagePath, status: result.kind }
       dispatch(itemReplaced({ index: state.position, item: updated }))
@@ -318,7 +323,7 @@ export const copyAiToManualThenNext = createAppAsyncThunk(
         item: { ...item, manualBoxes: cloneBoxes(item.aiBoxes ?? []) }
       })
     )
-    await dispatch(acceptCurrent())
+    await dispatch(acceptCurrent('train'))
   }
 )
 
@@ -418,7 +423,7 @@ export const runAutoReview = createAppAsyncThunk(
         )
         return
       }
-      await dispatch(acceptCurrent())
+      await dispatch(acceptCurrent('train'))
     }
   }
 )

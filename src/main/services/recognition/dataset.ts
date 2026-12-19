@@ -6,13 +6,19 @@
  * convention (same directory, extension-only change) cannot express. Recognition keeps its own
  * root registry (distinct from the `sessions` service slot: different skip-dirs, different
  * accept/ignore/restore semantics than generic triage) and reverses accept/ignore by filesystem
- * convention — "the file is in `images/`+`labels/`, or in `ignore/`, or neither" — rather than by
- * replaying a generic journal entry. Journal entries are still recorded (`undoable: false`) so
+ * convention — "the file is in `tmp/<split>/images`+`labels`, or in `ignore/`, or neither" — rather
+ * than by replaying a generic journal entry. Journal entries are still recorded (`undoable: false`) so
  * `.mediamaloi/journal.jsonl` stays a complete history for the folder.
  */
 import { mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { AcceptRecognitionImageResult, Box, RecognitionItem } from '@shared/domain/recognition'
+import {
+  RecognitionSplitSchema,
+  type AcceptRecognitionImageResult,
+  type Box,
+  type RecognitionItem,
+  type RecognitionSplit
+} from '@shared/domain/recognition'
 import { serializeYoloLabels } from '@shared/core/yoloFormat'
 import { appError } from '../../ipc/errors'
 import type { MainContext } from '../../ipc/context'
@@ -25,6 +31,7 @@ import {
   RECOGNITION_IGNORE_DIR,
   RECOGNITION_IMAGES_DIR,
   RECOGNITION_LABELS_DIR,
+  RECOGNITION_OUTPUT_DIR,
   scanRecognitionFolder
 } from './scan'
 
@@ -45,7 +52,8 @@ export interface RecognitionDataset {
     sessionId: string,
     filePath: string,
     boxes: readonly Box[],
-    deleted: boolean
+    deleted: boolean,
+    split?: RecognitionSplit
   ): Promise<AcceptRecognitionImageResult>
   ignore(sessionId: string, filePath: string): Promise<{ imagePath: string }>
   restore(sessionId: string, filePath: string): Promise<{ imagePath: string }>
@@ -78,15 +86,27 @@ function toRecognitionItem(item: {
   }
 }
 
+/** The `images`/`labels` folders of one split: `<root>/tmp/<split>/{images,labels}`. */
+function splitDirs(
+  root: string,
+  split: RecognitionSplit
+): { imagesDir: string; labelsDir: string } {
+  const base = path.join(root, RECOGNITION_OUTPUT_DIR, split)
+  return {
+    imagesDir: path.join(base, RECOGNITION_IMAGES_DIR),
+    labelsDir: path.join(base, RECOGNITION_LABELS_DIR)
+  }
+}
+
 async function acceptImage(
   journal: JournalStore,
   root: string,
   filePath: string,
   boxes: readonly Box[],
-  sessionId: string
+  sessionId: string,
+  split: RecognitionSplit
 ): Promise<AcceptRecognitionImageResult> {
-  const imagesDir = path.join(root, RECOGNITION_IMAGES_DIR)
-  const labelsDir = path.join(root, RECOGNITION_LABELS_DIR)
+  const { imagesDir, labelsDir } = splitDirs(root, split)
   await mkdir(imagesDir, { recursive: true })
   await mkdir(labelsDir, { recursive: true })
 
@@ -145,22 +165,27 @@ async function restoreImage(
   filePath: string,
   sessionId: string
 ): Promise<{ imagePath: string }> {
-  const imagesDir = path.join(root, RECOGNITION_IMAGES_DIR)
-  const labelsDir = path.join(root, RECOGNITION_LABELS_DIR)
   const ignoreDir = path.join(root, RECOGNITION_IGNORE_DIR)
   const parent = path.dirname(filePath)
-  const fromImages = samePath(parent, imagesDir)
+  const fromSplit = RecognitionSplitSchema.options.find((split) =>
+    samePath(parent, splitDirs(root, split).imagesDir)
+  )
   const fromIgnore = samePath(parent, ignoreDir)
-  if (!fromImages && !fromIgnore) {
-    throw appError('VALIDATION', 'Nothing to restore: the image is not in images/ or ignore/', {
-      path: filePath
-    })
+  if (fromSplit === undefined && !fromIgnore) {
+    throw appError(
+      'VALIDATION',
+      'Nothing to restore: the image is not in tmp/*/images or ignore/',
+      {
+        path: filePath
+      }
+    )
   }
 
   const { path: destPath } = uniqueName(root, path.basename(filePath))
   await moveEntry(filePath, destPath)
 
-  if (fromImages) {
+  if (fromSplit !== undefined) {
+    const { labelsDir } = splitDirs(root, fromSplit)
     const sourceStem = path.basename(filePath, path.extname(filePath))
     const labelPath = path.join(labelsDir, `${sourceStem}.txt`)
     if (pathExists(labelPath)) {
@@ -206,14 +231,14 @@ export function createRecognitionDataset(
     rootOf(sessionId) {
       return requireRoot(sessionId).root
     },
-    async accept(sessionId, filePath, boxes, deleted) {
+    async accept(sessionId, filePath, boxes, deleted, split = 'train') {
       const { root } = requireRoot(sessionId)
       await assertPathInRecognitionRoot(root, filePath)
       if (deleted) {
         const ignored = await ignoreImage(journal, root, filePath, sessionId)
         return { kind: 'ignored', imagePath: ignored.imagePath }
       }
-      return acceptImage(journal, root, filePath, boxes, sessionId)
+      return acceptImage(journal, root, filePath, boxes, sessionId, split)
     },
     async ignore(sessionId, filePath) {
       const { root } = requireRoot(sessionId)

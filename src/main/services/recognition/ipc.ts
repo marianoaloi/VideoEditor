@@ -7,12 +7,38 @@ import path from 'node:path'
 import { parseYoloLabels } from '@shared/core/yoloFormat'
 import type { MainContext } from '../../ipc/context'
 import { handle } from '../../ipc/handle'
+import { assertRealInside } from '../../ipc/pathGuard'
+import { samePath } from '../fileops/fsutil'
 import { createJournal } from '../fileops/journal'
 import { discoverClassConfig } from './config'
 import { assertPathInRecognitionRoot, createRecognitionDataset } from './dataset'
 import { createRecognitionInferenceTasks } from './inference/batch'
 import { loadOnnxEngine, type InferenceEngine } from './inference/engine'
+import { RECOGNITION_IMAGES_DIR, RECOGNITION_LABELS_DIR } from './scan'
 import { cleanNames, cropImage, expandGif, rotate90 } from './tools'
+
+async function readIfExists(file: string): Promise<string | null> {
+  return readFile(file, 'utf8').catch((error: unknown) => {
+    if (Reflect.get(error as object, 'code') === 'ENOENT') return null
+    throw error
+  })
+}
+
+/**
+ * An image's label text: the `<stem>.txt` next to it, else, for an image in an `images/` folder
+ * (YOLO dataset layout), `../labels/<stem>.txt`. Opening `images/` itself puts `labels/` outside
+ * the session root, so that path is guarded against the dataset folder instead.
+ */
+async function readLabelText(imagePath: string): Promise<string | null> {
+  const dir = path.dirname(imagePath)
+  const name = `${path.basename(imagePath, path.extname(imagePath))}.txt`
+  const sidecar = await readIfExists(path.join(dir, name))
+  const dataset = path.dirname(dir)
+  if (sidecar !== null || !samePath(dir, path.join(dataset, RECOGNITION_IMAGES_DIR))) return sidecar
+  const label = path.join(dataset, RECOGNITION_LABELS_DIR, name)
+  await assertRealInside(dataset, label)
+  return readIfExists(label)
+}
 
 export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
   // A separate `createJournal(ctx)` instance, not the shared `journal` service slot: Recognition
@@ -40,19 +66,12 @@ export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
   handle('recognition:readLabels', async (req) => {
     const root = dataset.rootOf(req.sessionId)
     await assertPathInRecognitionRoot(root, req.path)
-    const sidecar = path.join(
-      path.dirname(req.path),
-      `${path.basename(req.path, path.extname(req.path))}.txt`
-    )
-    const text = await readFile(sidecar, 'utf8').catch((error: unknown) => {
-      if (Reflect.get(error as object, 'code') === 'ENOENT') return null
-      throw error
-    })
+    const text = await readLabelText(req.path)
     return text === null ? null : parseYoloLabels(text, req.classCount)
   })
 
   handle('recognition:accept', (req) =>
-    dataset.accept(req.sessionId, req.path, req.boxes, req.deleted)
+    dataset.accept(req.sessionId, req.path, req.boxes, req.deleted, req.split)
   )
   handle('recognition:ignore', (req) => dataset.ignore(req.sessionId, req.path))
   handle('recognition:restore', (req) => dataset.restore(req.sessionId, req.path))
