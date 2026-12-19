@@ -9,7 +9,7 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import type { KeyBinding } from '../../app/keymap/types'
 import { useKeymap } from '../../app/keymap/useKeymap'
 import { useNotify } from '../../app/notifications/notify'
-import { currentItem } from '../../app/triage/triageCore'
+import { currentItem, type TriageItem } from '../../app/triage/triageCore'
 import CropDialog from '../../components/CropDialog/CropDialog'
 import ConfirmDialog from '../settings/ConfirmDialog'
 import ZoomViewer from '../../components/ZoomViewer/ZoomViewer'
@@ -54,6 +54,8 @@ interface Overlay {
   width: number
   height: number
   title: string
+  /** The item the overlay is showing; a zoom overlay decides for this one, not necessarily `current`. */
+  itemId: string
 }
 
 function useSeedFromSettings(): void {
@@ -148,13 +150,15 @@ export default function ImageTriageScreen() {
   const right = useMemo(() => historyItems(s.items, s.cursor, visible, 'right'), [s.items, s.cursor, visible])
   const status = statusParts(s.items, s.cursor, s.root)
 
-  const openOverlay = (kind: Overlay['kind']): void => {
-    if (current === null) return
-    const url = toMediaUrl(current.path, { version: current.version })
+  const openOverlayFor = (kind: Overlay['kind'], item: TriageItem): void => {
+    const url = toMediaUrl(item.path, { version: item.version })
     measureImage(url).then(
-      (size) => setOverlay({ kind, url, title: current.name, ...size }),
-      (error: unknown) => toast.apiError(error, current.name)
+      (size) => setOverlay({ kind, url, title: item.name, itemId: item.id, ...size }),
+      (error: unknown) => toast.apiError(error, item.name)
     )
+  }
+  const openOverlay = (kind: Overlay['kind']): void => {
+    if (current !== null) openOverlayFor(kind, current)
   }
   const copyPersonal = (): void => {
     if (personal === null) toast.info('Set the personal folder in Settings to use P')
@@ -164,8 +168,9 @@ export default function ImageTriageScreen() {
     if (current !== null) void dispatch(openFolderReplacing({ dir: dirname(current.path), recursive: false }))
   }
   const decideFromZoom = (side: 'left' | 'right'): void => {
+    const itemId = overlay?.itemId
     setOverlay(null)
-    void dispatch(moveOrAdvance({ side }))
+    void dispatch(moveOrAdvance(itemId === undefined ? { side } : { side, itemId }))
   }
 
   const bindings: KeyBinding[] = [
@@ -218,6 +223,7 @@ export default function ImageTriageScreen() {
               item={item}
               onLeftClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'left', itemId: item.id }))}
               onRightClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'right', itemId: item.id }))}
+              onMiddleClick={() => openOverlayFor('zoom', item)}
               minHeight={200}
             />
           </TileSlot>

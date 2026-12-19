@@ -16,10 +16,12 @@ interface Props {
   item: TriageItem
   onLeftClick?: () => void
   onRightClick?: () => void
+  /** Middle (wheel) click: zoom this picture. */
+  onMiddleClick?: () => void
   minHeight?: number
 }
 
-export default function ImageTile({ item, onLeftClick, onRightClick, minHeight = 80 }: Props) {
+export default function ImageTile({ item, onLeftClick, onRightClick, onMiddleClick, minHeight = 80 }: Props) {
   const direct = !needsConvertedPreview(item.name)
   const [source, setSource] = useState<Source>(direct ? { kind: 'original' } : { kind: 'failed' })
 
@@ -47,6 +49,12 @@ export default function ImageTile({ item, onLeftClick, onRightClick, minHeight =
       data-testid="image-tile"
       onClick={(e) => handle(e, onLeftClick)}
       onContextMenu={(e) => handle(e, onRightClick)}
+      onMouseDown={(e) => {
+        if (e.button === 1) e.preventDefault() // stop the browser's middle-click autoscroll
+      }}
+      onAuxClick={(e) => {
+        if (e.button === 1) handle(e, onMiddleClick)
+      }}
       $minHeight={minHeight}
     >
       {source.kind === 'failed' ? (
