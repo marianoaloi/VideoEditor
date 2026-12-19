@@ -163,6 +163,10 @@ export default function ImageTriageScreen() {
   const openCurrentFolder = (): void => {
     if (current !== null) void dispatch(openFolderReplacing({ dir: dirname(current.path), recursive: false }))
   }
+  const decideFromZoom = (side: 'left' | 'right'): void => {
+    setOverlay(null)
+    void dispatch(moveOrAdvance({ side }))
+  }
 
   const bindings: KeyBinding[] = [
     { id: 'imageTriage.moveLeft', keys: ['A', 'ArrowLeft'], description: 'Move to the left folder', allowRepeat: true, run: () => void dispatch(moveOrAdvance({ side: 'left' })) },
@@ -252,7 +256,16 @@ export default function ImageTriageScreen() {
         />
       )}
       {overlay?.kind === 'zoom' && (
-        <ZoomViewer open imageUrl={overlay.url} width={overlay.width} height={overlay.height} title={overlay.title} onClose={() => setOverlay(null)} />
+        <ZoomViewer
+          open
+          imageUrl={overlay.url}
+          width={overlay.width}
+          height={overlay.height}
+          title={overlay.title}
+          onClose={() => setOverlay(null)}
+          initialZoom="fit"
+          onDecide={decideFromZoom}
+        />
       )}
     </Root>
   )
