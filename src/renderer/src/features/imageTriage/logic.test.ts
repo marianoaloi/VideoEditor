@@ -35,11 +35,11 @@ describe('timer (TV-20..24, checklist 47)', () => {
     expect(run(1000, [1, 1, 1])).toEqual([1100, 1200, 1300])
   })
   it('TV-22 sixteen steps down', () => {
-    expect(run(1000, Array(16).fill(-1))).toEqual([900, 800, 700, 600, 500, 400, 300, 200, 190, 180, 170, 160, 150, 140, 130, 120])
+    expect(run(1000, Array(16).fill(-1))).toEqual([900, 800, 700, 600, 500, 490, 480, 470, 460, 450, 440, 430, 420, 410, 400, 390])
   })
   it('TV-23 asymmetric boundary', () => {
     expect(stepInterval(200, 1)).toBe(210)
-    expect(run(290, [1, 1])).toEqual([300, 400])
+    expect(run(500, [1, 1])).toEqual([510, 610])
   })
   it('TV-24 floor 100, and a 60000 ms cap', () => {
     expect(stepInterval(100, -1)).toBe(100)

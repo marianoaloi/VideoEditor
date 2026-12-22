@@ -12,9 +12,9 @@ import type { TriageItem } from '../../app/triage/triageCore'
 export const TIMER_MIN_MS = 100
 export const TIMER_MAX_MS = 60000
 
-/** One wheel notch: `direction` +1 (wheel up) lengthens, -1 shortens; step 100 ms from 300, else 10. */
+/** One wheel notch: `direction` +1 (wheel up) lengthens, -1 shortens; step 100 ms above 500 ms, else 10. */
 export function stepInterval(ms: number, direction: 1 | -1): number {
-  const step = ms >= 300 ? 100 : 10
+  const step = ms > 500 ? 100 : 10
   return Math.min(TIMER_MAX_MS, Math.max(TIMER_MIN_MS, ms + step * direction))
 }
 
