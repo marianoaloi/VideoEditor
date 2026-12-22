@@ -1,19 +1,36 @@
 /**
  * Focus IPC: `focus:analyse` (ffmpeg 1 fps + `.maloi` detector -> cut ranges, key L),
- * `focus:quickFind` (single-frame seeks from both ends -> one cut range, key K), `focus:cancel`.
+ * `focus:quickFind` (single-frame seeks from both ends -> one cut range, key K), `focus:cancel`,
+ * `focus:detectClassBox` ("Strip by class", Image Triage's crop dialog: one still image instead
+ * of sampled frames, the box kept instead of discarded).
  */
 import { stat } from 'node:fs/promises'
+import sharp from 'sharp'
 import type { MainContext } from '../../ipc/context'
 import { handle } from '../../ipc/handle'
 import { resolveGuardedPath } from '../../ipc/pathGuard'
 import { requireTool } from '../ffmpeg/locate'
 import { createFocusAnalyser, type FocusLib } from './analyse'
+import { detectClassBox, type ClassBoxDeps, type ClassBoxDetector, type ClassBoxFrame } from './classBox'
 import { guardMaloiPath, guardOnnxPath } from './guard'
+import { classBoxLibrary } from './library'
 import { sampleFrameAt, sampleFrames, type SpawnFn } from './sampler'
 
 export interface FocusIpcDeps {
   readonly lib: FocusLib
+  readonly classBox?: ClassBoxDeps
   readonly spawn?: SpawnFn
+}
+
+/** Decodes an (EXIF-oriented) image file into the tightly packed RGB24 frame the detector wants. */
+async function decodeImageFrame(file: string): Promise<ClassBoxFrame> {
+  const { data, info } = await sharp(file, { failOn: 'none' })
+    .rotate()
+    .toColourspace('srgb')
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  return { data, width: info.width, height: info.height }
 }
 
 interface Running {
@@ -30,6 +47,27 @@ export function registerFocusIpc(ctx: MainContext, deps: FocusIpcDeps): { dispos
     checkModelPath: guardOnnxPath,
     log: (message) => console.warn(message)
   })
+
+  // One detector per .maloi model, reused across "Strip by class" calls (recognition/ipc.ts's
+  // `engineFor` precedent): loading an ONNX session on every click would be needlessly slow.
+  const classBoxDetectors = new Map<string, Promise<ClassBoxDetector>>()
+  const classBoxDeps: ClassBoxDeps = deps.classBox ?? {
+    lib: {
+      readMaloi: (maloiPath) => classBoxLibrary.readMaloi(maloiPath),
+      createDetector: (maloi) => {
+        let detector = classBoxDetectors.get(maloi.onnxPath)
+        if (detector === undefined) {
+          detector = classBoxLibrary.createDetector(maloi)
+          classBoxDetectors.set(maloi.onnxPath, detector)
+          detector.catch(() => classBoxDetectors.delete(maloi.onnxPath))
+        }
+        return detector
+      }
+    },
+    decode: decodeImageFrame,
+    checkModelPath: guardOnnxPath,
+    log: (message) => console.warn(message)
+  }
 
   handle('focus:analyse', async (req) => {
     // Synchronously, before any await: abort every earlier run (a reloaded renderer must never
@@ -112,10 +150,20 @@ export function registerFocusIpc(ctx: MainContext, deps: FocusIpcDeps): { dispos
     running.get(req.requestId)?.controller.abort()
   })
 
+  handle('focus:detectClassBox', async (req) => {
+    const imagePath = await resolveGuardedPath(ctx, req.imagePath)
+    const maloiPath = await guardMaloiPath(ctx, req.maloiPath)
+    return detectClassBox(classBoxDeps, imagePath, maloiPath)
+  })
+
   return {
     dispose: () => {
       for (const entry of running.values()) entry.controller.abort()
       void analyser.dispose()
+      for (const entry of classBoxDetectors.values()) {
+        void entry.then((detector) => detector.dispose?.()).catch(() => undefined)
+      }
+      classBoxDetectors.clear()
     }
   }
 }

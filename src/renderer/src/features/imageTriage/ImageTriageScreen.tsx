@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import Typography from '@mui/material/Typography'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
+import type { Rect } from '@shared/domain/geometry'
 import { basename, dirname } from '@shared/core/paths'
 import { mediaKindOf } from '@shared/core/mediaKind'
 import { call, pathForFile } from '../../app/api'
@@ -12,6 +13,7 @@ import { useNotify } from '../../app/notifications/notify'
 import { currentItem, type TriageItem } from '../../app/triage/triageCore'
 import CropDialog from '../../components/CropDialog/CropDialog'
 import ConfirmDialog from '../settings/ConfirmDialog'
+import { updateSettings } from '../settings/settingsSlice'
 import ZoomViewer from '../../components/ZoomViewer/ZoomViewer'
 import ControlsBar from './ControlsBar'
 import ImageTile from './ImageTile'
@@ -101,6 +103,7 @@ export default function ImageTriageScreen() {
   const s = useAppSelector(selectImageTriage)
   const visible = useAppSelector((st) => st.settings.value?.imageTriage.visibleCount ?? 5)
   const personal = useAppSelector((st) => st.settings.value?.folders.personal ?? null)
+  const maloiPath = useAppSelector((st) => st.settings.value?.videoTriage.maloiPath ?? null)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [confirmSend, setConfirmSend] = useState(false)
   useSeedFromSettings()
@@ -171,6 +174,28 @@ export default function ImageTriageScreen() {
     const itemId = overlay?.itemId
     setOverlay(null)
     void dispatch(moveOrAdvance(itemId === undefined ? { side } : { side, itemId }))
+  }
+  /** The same `.maloi` Video Triage remembers (`videoTriage.maloiPath`); asked for once, then kept. */
+  const chooseMaloiModel = async (): Promise<string | null> => {
+    try {
+      const picked = await call('app:openFilesDialog', {
+        title: 'Choose the .maloi model',
+        multi: false,
+        filters: [{ name: 'Maloi model', extensions: ['maloi'] }]
+      })
+      const file = picked.canceled ? null : (picked.paths[0] ?? null)
+      if (file !== null) await dispatch(updateSettings({ videoTriage: { maloiPath: file } }))
+      return file
+    } catch (error: unknown) {
+      toast.apiError(error, 'Choosing the model')
+      return null
+    }
+  }
+  /** "Strip by Class" in the crop dialog: detect the hovered/current item's focus-class box. */
+  const detectClassBoxFor = (item: TriageItem) => async (): Promise<Rect | null> => {
+    const model = maloiPath ?? (await chooseMaloiModel())
+    if (model === null) return null
+    return call('focus:detectClassBox', { imagePath: item.path, maloiPath: model })
   }
   /**
    * Hovering a tile with a modifier held acts on that tile without a click:
@@ -269,6 +294,7 @@ export default function ImageTriageScreen() {
             title={overlay.title}
             image={{ url: overlay.url, width: overlay.width, height: overlay.height }}
             detectBars={cropItem === null ? undefined : () => call('media:detectBlackBars', { path: cropItem.path })}
+            detectClassBox={cropItem === null ? undefined : detectClassBoxFor(cropItem)}
             onAccept={(result) => {
               setOverlay(null)
               void dispatch(applyCropResult({ itemId: overlay.itemId, result }))
