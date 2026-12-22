@@ -1,5 +1,5 @@
 /** Image Triage workspace (image-triage.md): strips, status line, keys, timer, crop and zoom. */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import Typography from '@mui/material/Typography'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import { basename, dirname } from '@shared/core/paths'
@@ -36,7 +36,7 @@ import {
   toggleAutoAdvance,
   uncropCurrent
 } from './imageTriageThunks'
-import { imageTriageThunks, selectImageTriage, settingsSeeded } from './imageTriageSlice'
+import { imageTriageThunks, selectImageTriage, settingsSeeded, timerChanged } from './imageTriageSlice'
 import {
   historyItems,
   isAnimatedFormat,
@@ -172,6 +172,18 @@ export default function ImageTriageScreen() {
     setOverlay(null)
     void dispatch(moveOrAdvance(itemId === undefined ? { side } : { side, itemId }))
   }
+  /**
+   * Hovering a tile with a modifier held acts on that tile without a click:
+   * Shift (any timer state) stops the auto-advance and zooms it; Ctrl opens it for crop.
+   */
+  const onHoverModifier = (item: TriageItem, event: MouseEvent): void => {
+    if (event.shiftKey) {
+      if (s.timer.running) dispatch(timerChanged({ running: false }))
+      openOverlayFor('zoom', item)
+    } else if (event.ctrlKey) {
+      openOverlayFor('crop', item)
+    }
+  }
 
   const bindings: KeyBinding[] = [
     { id: 'imageTriage.moveLeft', keys: ['A', 'ArrowLeft'], description: 'Move to the left folder', allowRepeat: true, run: () => void dispatch(moveOrAdvance({ side: 'left' })) },
@@ -224,6 +236,7 @@ export default function ImageTriageScreen() {
               onLeftClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'left', itemId: item.id }))}
               onRightClick={s.noMove && index > 0 ? undefined : () => void dispatch(moveOrAdvance({ side: 'right', itemId: item.id }))}
               onMiddleClick={() => openOverlayFor('zoom', item)}
+              onMouseEnter={(e) => onHoverModifier(item, e)}
               minHeight={200}
             />
           </TileSlot>
@@ -247,20 +260,23 @@ export default function ImageTriageScreen() {
         }}
         onCancel={() => setConfirmSend(false)}
       />
-      {overlay?.kind === 'crop' && (
-        <CropDialog
-          open
-          mode="image"
-          title={overlay.title}
-          image={{ url: overlay.url, width: overlay.width, height: overlay.height }}
-          detectBars={current === null ? undefined : () => call('media:detectBlackBars', { path: current.path })}
-          onAccept={(result) => {
-            setOverlay(null)
-            void dispatch(applyCropResult({ result }))
-          }}
-          onCancel={() => setOverlay(null)}
-        />
-      )}
+      {overlay?.kind === 'crop' && (() => {
+        const cropItem = s.items.find((i) => i.id === overlay.itemId) ?? null
+        return (
+          <CropDialog
+            open
+            mode="image"
+            title={overlay.title}
+            image={{ url: overlay.url, width: overlay.width, height: overlay.height }}
+            detectBars={cropItem === null ? undefined : () => call('media:detectBlackBars', { path: cropItem.path })}
+            onAccept={(result) => {
+              setOverlay(null)
+              void dispatch(applyCropResult({ itemId: overlay.itemId, result }))
+            }}
+            onCancel={() => setOverlay(null)}
+          />
+        )
+      })()}
       {overlay?.kind === 'zoom' && (
         <ZoomViewer
           open

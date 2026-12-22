@@ -18,10 +18,12 @@ interface Props {
   onRightClick?: () => void
   /** Middle (wheel) click: zoom this picture. */
   onMiddleClick?: () => void
+  /** The pointer entering the tile, e.g. to check a modifier key (Shift) and zoom. */
+  onMouseEnter?: (event: MouseEvent) => void
   minHeight?: number
 }
 
-export default function ImageTile({ item, onLeftClick, onRightClick, onMiddleClick, minHeight = 80 }: Props) {
+export default function ImageTile({ item, onLeftClick, onRightClick, onMiddleClick, onMouseEnter, minHeight = 80 }: Props) {
   const direct = !needsConvertedPreview(item.name)
   const [source, setSource] = useState<Source>(direct ? { kind: 'original' } : { kind: 'failed' })
 
@@ -55,6 +57,7 @@ export default function ImageTile({ item, onLeftClick, onRightClick, onMiddleCli
       onAuxClick={(e) => {
         if (e.button === 1) handle(e, onMiddleClick)
       }}
+      onMouseEnter={onMouseEnter}
       $minHeight={minHeight}
     >
       {source.kind === 'failed' ? (
