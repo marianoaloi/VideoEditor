@@ -15,13 +15,6 @@ export const NameFieldInput = styled(TextField)`
     width: 110px;
 `
 
-export const QuickCropsRow = styled(Box)(({ theme }) => `
-    display: flex;
-    gap: ${theme.spacing(0.5)};
-    flex-wrap: wrap;
-    width: 100%;
-`)
-
 export const TimerIntervalLabel = styled(Typography)<TypographyProps>`
     min-width: 56px;
     text-align: center;

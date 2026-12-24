@@ -1,7 +1,10 @@
 /**
  * "Strip by class" (Image Triage's crop dialog, Strip Image's sibling): .maloi -> detector -> the
- * highest-confidence box whose class is in the model's "focus" list, in source pixels. The
- * detector and image decoder are injected so this file is testable without models or `sharp`.
+ * envelope (bounding box) of every detection whose class is in the model's "focus" list, in
+ * source pixels; a .maloi with no "focus" classes at all uses every detection of ANY class
+ * instead. Each edge of the result is the most extreme point among those detections (leftmost,
+ * topmost, rightmost, bottommost), not any single detection's box. The detector and image decoder
+ * are injected so this file is testable without models or `sharp`.
  */
 import { clampRect, type Rect } from '@shared/domain/geometry'
 import { appError } from '../../ipc/errors'
@@ -50,17 +53,32 @@ export interface ClassBoxDeps {
   log?(message: string): void
 }
 
-/** The highest-confidence detection whose class is one of `focus`, or `null`. */
-function bestFocusBox(
-  boxes: readonly ClassBoxDetection[],
-  focus: readonly number[]
-): ClassBoxDetection | null {
-  let best: ClassBoxDetection | null = null
-  for (const box of boxes) {
-    if (!focus.includes(box.classId)) continue
-    if (best === null || box.score > best.score) best = box
+/** Normalised 0..1 envelope: the leftmost, topmost, rightmost and bottommost edges. */
+interface Envelope {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}
+
+/**
+ * The envelope of every detection whose class is one of `focus`, or, when `focus` is empty (the
+ * .maloi defines none), the envelope of every detection of any class. `null` with no candidates.
+ */
+function envelopeBox(boxes: readonly ClassBoxDetection[], focus: readonly number[]): Envelope | null {
+  const candidates = focus.length === 0 ? boxes : boxes.filter((box) => focus.includes(box.classId))
+  if (candidates.length === 0) return null
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const box of candidates) {
+    left = Math.min(left, box.x)
+    top = Math.min(top, box.y)
+    right = Math.max(right, box.x + box.w)
+    bottom = Math.max(bottom, box.y + box.h)
   }
-  return best
+  return { left, top, right, bottom }
 }
 
 export async function detectClassBox(
@@ -73,9 +91,6 @@ export async function detectClassBox(
     throw appError('VALIDATION', `Could not read the .maloi file: ${message}`, { path: maloiPath })
   })
   for (const warning of maloi.warnings) deps.log?.(`[classBox] ${maloiPath}: ${warning}`)
-  if (maloi.focus.length === 0) {
-    throw appError('VALIDATION', 'The .maloi file has no "focus" classes', { path: maloiPath })
-  }
   await deps.checkModelPath(maloi.onnxPath)
   const detector = await deps.lib.createDetector(maloi).catch((cause: unknown) => {
     const message = cause instanceof Error ? cause.message : String(cause)
@@ -88,15 +103,15 @@ export async function detectClassBox(
     const message = cause instanceof Error ? cause.message : String(cause)
     throw appError('INTERNAL', `Detection failed: ${message}`, { path: imagePath })
   })
-  const best = bestFocusBox(boxes, maloi.focus)
-  if (best === null) {
-    throw appError('NOT_FOUND', 'No focus class found in this image', { path: imagePath })
+  const envelope = envelopeBox(boxes, maloi.focus)
+  if (envelope === null) {
+    throw appError('NOT_FOUND', 'No box detected in this image', { path: imagePath })
   }
   const rect: Rect = {
-    x: Math.round(best.x * frame.width),
-    y: Math.round(best.y * frame.height),
-    w: Math.round(best.w * frame.width),
-    h: Math.round(best.h * frame.height)
+    x: Math.round(envelope.left * frame.width),
+    y: Math.round(envelope.top * frame.height),
+    w: Math.round((envelope.right - envelope.left) * frame.width),
+    h: Math.round((envelope.bottom - envelope.top) * frame.height)
   }
   return clampRect(rect, { width: frame.width, height: frame.height })
 }

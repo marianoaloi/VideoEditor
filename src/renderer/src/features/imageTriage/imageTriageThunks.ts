@@ -1,11 +1,11 @@
 /**
  * Image Triage actions that go beyond the shared triage thunks: folder open / reset, crop /
- * rotate / un-crop, apply-last-crop, quick-cut buttons, send (`L`), timer ticks.
+ * rotate / un-crop, apply-last-crop, send (`L`), timer ticks.
  * Moves, skip, undo, copy and trash come from `imageTriageThunks` (ADR-006).
  */
 import type { CropResult, Rect } from '@shared/domain/geometry'
 import type { HookName } from '@shared/domain/hooks'
-import { cropLabel, fitRectToImage } from '@shared/core/cropMath'
+import { fitRectToImage } from '@shared/core/cropMath'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import { call, toSerializedError } from '../../app/api'
 import { notify } from '../../app/notifications/notify'
@@ -18,7 +18,6 @@ import {
   imageTriageThunks,
   itemEdited,
   lastCropSet,
-  quickCropAdded,
   recursiveSet,
   selectImageTriage,
   timerChanged
@@ -135,10 +134,8 @@ async function writeEdit(
   const result = await call('media:imageEdit', { sessionId: state.sessionId, path: item.path, edit })
   ctx.dispatch(itemEdited({ itemId, version: result.version }))
   if (edit.crop !== null) {
-    const label = cropLabel(edit.crop)
     const cropOnly: CropResult = { crop: edit.crop, bright: null, contrast: null, transpose: null }
     ctx.dispatch(lastCropSet(cropOnly))
-    ctx.dispatch(quickCropAdded({ id: label, label, crop: cropOnly }))
   }
   return true
 }

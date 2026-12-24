@@ -42,26 +42,26 @@ function deps(over: { lib?: Partial<ClassBoxLib> } & Partial<Omit<ClassBoxDeps, 
 }
 
 describe('detectClassBox', () => {
-  it('scales the best focus-class box into source pixels', async () => {
+  it('scales the single focus-class box into source pixels', async () => {
     const d = deps()
     const rect = await detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi')
     expect(rect).toEqual({ x: 25, y: 50, w: 50, h: 100 })
   })
 
-  it('ignores boxes whose class is not in "focus", picking the highest score among the rest', async () => {
+  it('unions every focus-class box into one envelope, ignoring other classes and score', async () => {
     const d = deps({
       lib: {
         createDetector: vi.fn(async () => ({
           detect: vi.fn(async () => [
-            box({ classId: 9, score: 0.99 }), // not a focus class: ignored
-            box({ classId: 1, score: 0.3 }),
-            box({ classId: 1, score: 0.7, x: 0, y: 0, w: 0.1, h: 0.1 }) // highest-scoring focus box
+            box({ classId: 9, score: 0.99, x: 0, y: 0, w: 0.05, h: 0.05 }), // not a focus class: ignored
+            box({ classId: 1, score: 0.3, x: 0, y: 0, w: 0.1, h: 0.1 }), // defines the left/top edge
+            box({ classId: 1, score: 0.1, x: 0.5, y: 0.5, w: 0.4, h: 0.4 }) // defines the right/bottom edge
           ])
         }))
       }
     })
     const rect = await detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi')
-    expect(rect).toEqual({ x: 0, y: 0, w: 10, h: 20 })
+    expect(rect).toEqual({ x: 0, y: 0, w: 90, h: 180 })
   })
 
   it('clamps a box that would overhang the image edge', async () => {
@@ -77,11 +77,20 @@ describe('detectClassBox', () => {
     expect(rect.y + rect.h).toBeLessThanOrEqual(frame.height)
   })
 
-  it('throws VALIDATION when the .maloi has no "focus" classes', async () => {
-    const d = deps({ lib: { readMaloi: vi.fn(async () => maloi({ focus: [] })) } })
-    await expect(detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi')).rejects.toMatchObject({
-      code: 'VALIDATION'
+  it('unions boxes of any class when the .maloi has no "focus" classes', async () => {
+    const d = deps({
+      lib: {
+        readMaloi: vi.fn(async () => maloi({ focus: [] })),
+        createDetector: vi.fn(async () => ({
+          detect: vi.fn(async () => [
+            box({ classId: 9, score: 0.4, x: 0.5, y: 0.5, w: 0.4, h: 0.4 }),
+            box({ classId: 1, score: 0.9, x: 0, y: 0, w: 0.1, h: 0.1 })
+          ])
+        }))
+      }
     })
+    const rect = await detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi')
+    expect(rect).toEqual({ x: 0, y: 0, w: 90, h: 180 })
   })
 
   it('throws NOT_FOUND when nothing detected matches a focus class', async () => {
@@ -95,11 +104,14 @@ describe('detectClassBox', () => {
 
   it('wraps a readMaloi failure as VALIDATION', async () => {
     const d = deps({ lib: { readMaloi: vi.fn(async () => Promise.reject(new Error('bad json'))) } })
-    const error: AppError = await detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi').catch(
-      (e: unknown) => e as AppError
-    )
+    let error: unknown
+    try {
+      await detectClassBox(d, 'C:\\img.jpg', 'C:\\m\\a.maloi')
+    } catch (e: unknown) {
+      error = e
+    }
     expect(error).toBeInstanceOf(AppError)
-    expect(error.code).toBe('VALIDATION')
+    expect((error as AppError).code).toBe('VALIDATION')
   })
 
   it('checks the .maloi model path before loading the detector', async () => {

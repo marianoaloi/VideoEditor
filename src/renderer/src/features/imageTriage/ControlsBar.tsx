@@ -12,9 +12,8 @@ import Select from '@mui/material/Select'
 import Tooltip from '@mui/material/Tooltip'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useNotify } from '../../app/notifications/notify'
-import { NameFieldInput, QuickCropsRow, TimerIntervalLabel, ToolbarRoot } from './ControlsBar.styled'
+import { NameFieldInput, TimerIntervalLabel, ToolbarRoot } from './ControlsBar.styled'
 import {
-  applyCropRect,
   chooseFolder,
   moveOrAdvance,
   resetDestination,
@@ -117,15 +116,6 @@ export default function ControlsBar() {
         <MenuItem value="L">{s.leftName}</MenuItem>
         <MenuItem value="R">{s.rightName}</MenuItem>
       </Select>
-      <QuickCropsRow>
-        {s.quickCrops.map((q) => (
-          <Tooltip key={q.id} title={q.crop.crop === null ? '' : `${q.crop.crop.w} x ${q.crop.crop.h}`}>
-            <Button size="small" variant="outlined" disabled={idle} onClick={() => q.crop.crop !== null && void dispatch(applyCropRect({ crop: q.crop.crop }))}>
-              {q.label}
-            </Button>
-          </Tooltip>
-        ))}
-      </QuickCropsRow>
     </ToolbarRoot>
   )
 }

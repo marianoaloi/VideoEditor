@@ -39,9 +39,9 @@ export interface CropDialogProps {
    */
   detectBars?: () => Promise<Rect>
   /**
-   * "Strip by Class" button: resolves the `.maloi` model's best "focus" class box in this image
-   * (calls `focus:detectClassBox`), or `null` if the caller cancelled choosing a model (no error
-   * shown). Omit to hide the button.
+   * "Strip by Class" button: resolves the envelope of the `.maloi` model's "focus" class
+   * detections in this image (calls `focus:detectClassBox`), or `null` if the caller cancelled
+   * choosing a model (no error shown). Omit to hide the button.
    */
   detectClassBox?: () => Promise<Rect | null>
   /**

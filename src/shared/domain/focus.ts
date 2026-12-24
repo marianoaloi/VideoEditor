@@ -65,7 +65,7 @@ export type FocusQuickFindResult = z.infer<typeof FocusQuickFindResultSchema>
 
 /**
  * "Strip by class" (Image Triage's crop dialog): the same `.maloi` model, run once on a still
- * image instead of sampled video frames, for the highest-confidence "focus" class box.
+ * image instead of sampled video frames, for the envelope of all "focus" class detections.
  */
 export const FocusDetectClassBoxRequestSchema = z.object({
   imagePath: AbsPathSchema,
