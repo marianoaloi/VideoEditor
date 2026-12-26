@@ -209,6 +209,7 @@ export default function RecognitionScreen() {
     {
       next: () => void dispatch(acceptCurrent('train')),
       nextTest: () => void dispatch(acceptCurrent('test')),
+      nextValidation: () => void dispatch(acceptCurrent('validation')),
       prev: () => void dispatch(restorePrevious()),
       ignore: () => void dispatch(ignoreCurrent()),
       rerunAi: () => void dispatch(rerunAi()),

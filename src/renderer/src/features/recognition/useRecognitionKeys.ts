@@ -21,6 +21,7 @@ import type { KeyBinding } from '../../app/keymap/types'
 export interface RecognitionKeyActions {
   next(): void
   nextTest(): void
+  nextValidation(): void
   prev(): void
   ignore(): void
   rerunAi(): void
@@ -55,6 +56,7 @@ export const BUILTIN_RECOGNITION_KEYS: readonly string[] = [
   'Ctrl+D',
   'Ctrl+Shift+D',
   'Ctrl+F',
+  'Shift+F',
   'Ctrl+Shift+F',
   'Ctrl+S',
   'Ctrl+Shift+S',
@@ -84,6 +86,12 @@ export function buildRecognitionBindings(
       ['Ctrl+F'],
       'Accept the current image into the test split and go to the next one',
       actions.nextTest
+    ),
+    bind(
+      'nextValidation',
+      ['Shift+F'],
+      'Accept the current image into the validation split and go to the next one',
+      actions.nextValidation
     ),
     bind('prev', ['ArrowLeft', 'ArrowDown', 'A'], 'Undo the previous decision', actions.prev),
     bind('ignore', ['ArrowUp', 'I', 'Z'], 'Ignore the current image', actions.ignore),

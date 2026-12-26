@@ -110,7 +110,7 @@ export const ReadRecognitionLabelsRequestSchema = z.object({
 export type ReadRecognitionLabelsRequest = z.input<typeof ReadRecognitionLabelsRequestSchema>
 
 /** Which YOLO split an accepted image goes to (`<root>/tmp/<split>/{images,labels}`). */
-export const RecognitionSplitSchema = z.enum(['train', 'test'])
+export const RecognitionSplitSchema = z.enum(['train', 'test', 'validation'])
 export type RecognitionSplit = z.infer<typeof RecognitionSplitSchema>
 
 export const AcceptRecognitionImageRequestSchema = z.object({

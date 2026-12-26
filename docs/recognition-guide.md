@@ -2,8 +2,9 @@
 
 Recognition is the workspace for building/reviewing YOLO object-detection datasets: open a
 folder of images, draw and class bounding boxes, optionally let an ONNX model pre-predict them,
-and accept/ignore each image into a YOLO train/test dataset layout under `tmp/`
-(`tmp/train/images` + `tmp/train/labels`, `tmp/test/images` + `tmp/test/labels`).
+and accept/ignore each image into a YOLO train/test/validation dataset layout under `tmp/`
+(`tmp/train/images` + `tmp/train/labels`, `tmp/test/images` + `tmp/test/labels`,
+`tmp/validation/images` + `tmp/validation/labels`).
 
 This guide covers the three things you asked about — classes, key bindings, and the AI
 model/media — plus a direct answer about reusing an existing YOLO dataset folder.
@@ -68,7 +69,7 @@ combinations (`Ctrl+Q`) are **not** useful here — only the bare key is read.
 toolbar (but the built-in still wins; the class button becomes unreachable by keyboard):
 
 ```
-A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+F, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
+A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+F, Shift+F, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
 ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 ```
 
@@ -78,6 +79,7 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 |---|---|
 | `→` / `Space` / `F` | Accept the current image into the train split (`tmp/train/images`+`tmp/train/labels`) and advance |
 | `Ctrl+F` | Accept the current image into the test split (`tmp/test/images`+`tmp/test/labels`) and advance |
+| `Shift+F` | Accept the current image into the validation split (`tmp/validation/images`+`tmp/validation/labels`) and advance |
 | `←` / `↓` / `A` | Undo the previous accept/ignore and step back |
 | `↑` / `I` / `Z` | Ignore the current image (moves it to `ignore/`) |
 | `1` | Re-run AI on the active image (clears boxes, predicts, copies AI → manual) |

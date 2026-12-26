@@ -350,6 +350,19 @@ describe('Recognition screen', () => {
     expect(screen.getByTestId('item-label')).toHaveTextContent('/in/b.png 2/5')
   })
 
+  it('Shift+F sends split "validation" and advances', async () => {
+    const store = await mountAndOpen()
+    expect(allHandlersFor('recognition.nextValidation').keys).toEqual(['Shift+F'])
+    press('recognition.nextValidation')
+    await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
+    expect(acceptSplits()).toEqual(['validation'])
+    expect(selectRecognition(store.getState()).items[0]).toMatchObject({
+      status: 'accepted',
+      path: '/in/tmp/validation/images/a.png'
+    })
+    expect(screen.getByTestId('item-label')).toHaveTextContent('/in/b.png 2/5')
+  })
+
   it('Prev restores an image accepted into the test split', async () => {
     const store = await mountAndOpen()
     press('recognition.nextTest')
