@@ -977,6 +977,19 @@ describe('Recognition zoom window (spec §4.9)', () => {
     expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(1)
   })
 
+  it('the Delete key in the Re-class box dialog deletes the box', async () => {
+    const user = userEvent.setup()
+    const store = await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+    await user.click(within(firstPanel).getByRole('button', { name: 'click-first-box' }))
+
+    await screen.findByRole('dialog', { name: 'Re-class box' })
+    press('reclassDialog.delete')
+    expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(0)
+  })
+
   it("a class group's subgroup is expanded by default, and lets re-classing/deleting target a single box", async () => {
     const user = userEvent.setup()
     const store = await mountAndOpen()

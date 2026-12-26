@@ -50,7 +50,13 @@ export default function ReclassDialog({
       description: `${entry.class}: pick this class`,
       run: () => onPick(entry.id)
     }))
-  useKeymap('dialog', classBindings, { enabled: open })
+  const deleteBinding: KeyBinding = {
+    id: 'reclassDialog.delete',
+    keys: ['Delete'],
+    description: 'Delete the box',
+    run: onDelete
+  }
+  useKeymap('dialog', [deleteBinding, ...classBindings], { enabled: open })
 
   return (
     <Dialog open={open} onClose={onCancel}>
