@@ -668,6 +668,7 @@ describe('Recognition zoom window (spec §4.9)', () => {
     await mountAndOpen()
     press('recognition.zoom')
     const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    expect(allHandlersFor('recognitionZoom.close').keys).toEqual(['Escape', 'Ctrl+S', 'Space'])
     press('recognitionZoom.close')
     await waitFor(() => expect(dialog).not.toBeVisible())
   })

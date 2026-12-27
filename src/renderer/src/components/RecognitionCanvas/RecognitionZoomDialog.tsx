@@ -13,7 +13,7 @@
  *
  * The configured class keys work here too, same add/remove-class semantics as the main panel.
  * A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
- * `Ctrl+Shift+S`, `+`, `-`, `1`, `F`, `2`) does not get bound here -- the fixed key wins, same
+ * `Space`, `+`, `-`, `1`, `F`, `2`) does not get bound here -- the fixed key wins, same
  * policy as the main panel's own collisions -- and a warning banner says why.
  *
  * A floating panel (`ZoomClassPanel`) on the right lets re-classing/deleting act on a whole class
@@ -291,7 +291,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const bindings: KeyBinding[] = [
     {
       id: 'recognitionZoom.close',
-      keys: ['Escape', 'Ctrl+S', 'Ctrl+Shift+S'],
+      keys: ['Escape', 'Ctrl+S', 'Space'],
       description: 'Close the zoom window',
       allowInInput: true,
       run: onClose

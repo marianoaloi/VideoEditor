@@ -102,10 +102,11 @@ and a plain drag still pans the picture. Holding `Shift` — even without moving
 switches the pointer to a crosshair; `Shift`+drag then draws a new box instead of panning. Click a
 class button under the picture, or press its configured key, to commit it (same add/remove-class
 behaviour as the main panel); click an existing box to re-class/delete it. A `Shift`+click (no
-drag) saves and closes the zoom window — every change made there is already applied, so closing
-keeps it; only a drawn box you haven't given a class yet is dropped.
+drag), or pressing `Space`/`Escape`/`Ctrl+S`, saves and closes the zoom window — every change
+made there is already applied, so closing keeps it; only a drawn box you haven't given a class
+yet is dropped.
 A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
-`Ctrl+Shift+S`, `+`, `-`, `1`, `F`, `2`) doesn't get a shortcut here — the fixed key wins, and
+`Space`, `+`, `-`, `1`, `F`, `2`) doesn't get a shortcut here — the fixed key wins, and
 a warning banner says so, same policy as a main-panel collision (§2).
 
 A floating "classes" panel on the right lists this image's classes/boxes for re-classing or
