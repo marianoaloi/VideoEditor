@@ -15,7 +15,7 @@ import { assertPathInRecognitionRoot, createRecognitionDataset } from './dataset
 import { createRecognitionInferenceTasks } from './inference/batch'
 import { loadOnnxEngine, type InferenceEngine } from './inference/engine'
 import { RECOGNITION_IMAGES_DIR, RECOGNITION_LABELS_DIR } from './scan'
-import { cleanNames, cropImage, expandGif, rotate90 } from './tools'
+import { cleanNames, cropImage, expandGif, paintImage, rotate90 } from './tools'
 
 async function readIfExists(file: string): Promise<string | null> {
   return readFile(file, 'utf8').catch((error: unknown) => {
@@ -85,6 +85,11 @@ export function registerRecognitionIpc(ctx: MainContext): { dispose(): void } {
     const root = dataset.rootOf(req.sessionId)
     await assertPathInRecognitionRoot(root, req.path)
     return cropImage(ctx, req.path, req.crop, req.boxes)
+  })
+  handle('recognition:paint', async (req) => {
+    const root = dataset.rootOf(req.sessionId)
+    await assertPathInRecognitionRoot(root, req.path)
+    return paintImage(ctx, req.path, req.strokes)
   })
   handle('recognition:expandGif', async (req) => {
     const root = dataset.rootOf(req.sessionId)

@@ -14,6 +14,7 @@ import {
   IgnoreRecognitionImageRequestSchema,
   LoadRecognitionConfigRequestSchema,
   OpenRecognitionFolderRequestSchema,
+  PaintRecognitionImageRequestSchema,
   ReadRecognitionLabelsRequestSchema,
   RestoreRecognitionImageRequestSchema,
   RotateRecognitionImageRequestSchema,
@@ -24,6 +25,7 @@ import {
   type CropRecognitionImageResult,
   type ExpandRecognitionGifResult,
   type IgnoreRecognitionImageResult,
+  type PaintRecognitionImageResult,
   type RecognitionPredictProgress,
   type RecognitionPredictResult,
   type RecognitionSession,
@@ -40,6 +42,7 @@ export {
   IgnoreRecognitionImageRequestSchema,
   LoadRecognitionConfigRequestSchema,
   OpenRecognitionFolderRequestSchema,
+  PaintRecognitionImageRequestSchema,
   ReadRecognitionLabelsRequestSchema,
   RestoreRecognitionImageRequestSchema,
   RotateRecognitionImageRequestSchema,
@@ -70,6 +73,10 @@ export const recognitionInvoke = {
   'recognition:crop': defineInvoke(
     CropRecognitionImageRequestSchema
   ).returns<CropRecognitionImageResult>(),
+  /** Zoom window "paint white" tool: bakes every stroke white into the file, backed up first. */
+  'recognition:paint': defineInvoke(
+    PaintRecognitionImageRequestSchema
+  ).returns<PaintRecognitionImageResult>(),
   'recognition:expandGif': defineInvoke(
     ExpandRecognitionGifRequestSchema
   ).returns<ExpandRecognitionGifResult>(),

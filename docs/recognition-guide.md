@@ -105,8 +105,25 @@ behaviour as the main panel); click an existing box to re-class/delete it. A `Sh
 drag) saves and closes the zoom window — every change made there is already applied, so closing
 keeps it; only a drawn box you haven't given a class yet is dropped.
 A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
-`Ctrl+Shift+S`, `+`, `-`, `1`, `F`) doesn't get a shortcut here — the fixed key wins, and a warning
-banner says so, same policy as a main-panel collision (§2).
+`Ctrl+Shift+S`, `+`, `-`, `1`, `F`, `2`) doesn't get a shortcut here — the fixed key wins, and
+a warning banner says so, same policy as a main-panel collision (§2).
+
+A floating "classes" panel on the right lists this image's classes/boxes for re-classing or
+deleting; it can sit on top of boxes near the edge of the picture. `2`, or the "Hide classes [2]" /
+"Show classes [2]" button next to the zoom controls, toggles it on/off.
+
+**Paint white** (the "Paint" button next to the zoom controls — deliberately no keyboard shortcut,
+so it can never collide with a configured class key and swallow clicks meant for re-classing,
+which you'll use far more often): while on, a plain drag over the picture (no `Shift`, so it never
+fights with Shift+drag's box-drawing or the normal pan) paints a white brush stroke instead — the
+brush size slider next to the button controls how wide.
+Strokes stay a local preview until you click **Apply paint**, which bakes them into the file for
+good (same destructive, backed-up edit as rotate/crop) and advances the image's version so the
+picture reloads showing the result; **Clear paint** discards them instead. This is for masking out
+a part of the picture that would otherwise teach the detector the wrong thing — e.g. a toy or an
+animated character with a look-alike part (a cartoon truck's wheel when you are training a
+"truck wheel" class on real trucks): paint over it so training/test/validation ignore it and focus
+on the real-world object.
 
 A box's border/label colour says where it came from — the legend next to **Auto Review** spells
 it out: yellow **Manual** (hand-drawn), red **AI** (predicted), teal **File** (loaded from a label

@@ -11,6 +11,8 @@ import type {
   CleanRecognitionNamesResult,
   CropRecognitionImageResult,
   ExpandRecognitionGifResult,
+  PaintRecognitionImageResult,
+  PaintStroke,
   RotateRecognitionImageResult
 } from '@shared/domain/recognition'
 import type { Rect } from '@shared/domain/geometry'
@@ -24,6 +26,7 @@ import {
   detectWritableFormat,
   encode,
   loadOriented,
+  paintWhite,
   rotateImage,
   validateCrop
 } from '../media/imageOps'
@@ -109,6 +112,28 @@ export async function cropImage(
     .filter((box): box is Box => box !== null)
   const version = Math.round((await stat(filePath)).mtimeMs)
   return { boxes: clipped, backupPath, width: cropped.width, height: cropped.height, version }
+}
+
+/** Zoom window "paint white" tool: bakes every stroke white into the file (a backup is kept). */
+export async function paintImage(
+  ctx: MainContext,
+  filePath: string,
+  strokes: readonly PaintStroke[]
+): Promise<PaintRecognitionImageResult> {
+  const original = await readFile(filePath)
+  const format = await detectWritableFormat(original, filePath)
+  const raw = await loadOriented(original)
+  const painted = paintWhite(raw, strokes)
+  const { data } = await encode(painted, format)
+  const backupPath = await backupThenWrite(
+    filePath,
+    ctx.settings.get().folders.backup,
+    original,
+    data,
+    ctx.newId
+  )
+  const version = Math.round((await stat(filePath)).mtimeMs)
+  return { backupPath, version }
 }
 
 /** Splits an animated GIF into JPEG frames and renames the source to `.oldmotion` (spec §4.8). */

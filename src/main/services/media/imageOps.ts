@@ -203,3 +203,56 @@ const ROTATION_DEGREES: Readonly<Record<ImageRotation, number>> = {
 export function rotateImage(image: RawImage, rotation: ImageRotation): Promise<RawImage> {
   return realise(fromRaw(image).rotate(ROTATION_DEGREES[rotation]))
 }
+
+export interface PaintPoint {
+  readonly x: number
+  readonly y: number
+}
+
+/** One brush drag: a polyline of points plus a radius, all in `image`'s own pixel space. */
+export interface PaintStroke {
+  readonly points: readonly PaintPoint[]
+  readonly radius: number
+}
+
+/**
+ * Recognition's "paint white" tool (ignore a part of the picture, e.g. an animated prop with a
+ * look-alike part, when training a detector on the real thing): fills every channel with 255
+ * (opaque white, whatever the pixel format) inside the union of circles along each stroke's path.
+ * Consecutive points further apart than half the radius are interpolated, so a fast drag still
+ * paints a solid line instead of a dotted one. Returns a new buffer; `image` is untouched.
+ */
+export function paintWhite(image: RawImage, strokes: readonly PaintStroke[]): RawImage {
+  const { width, height, channels } = image
+  const data = Buffer.from(image.data)
+  const paintCircle = (cx: number, cy: number, radius: number): void => {
+    const minX = Math.max(0, Math.floor(cx - radius))
+    const maxX = Math.min(width - 1, Math.ceil(cx + radius))
+    const minY = Math.max(0, Math.floor(cy - radius))
+    const maxY = Math.min(height - 1, Math.ceil(cy + radius))
+    const r2 = radius * radius
+    for (let y = minY; y <= maxY; y += 1) {
+      const dy = y + 0.5 - cy
+      for (let x = minX; x <= maxX; x += 1) {
+        const dx = x + 0.5 - cx
+        if (dx * dx + dy * dy > r2) continue
+        const offset = (y * width + x) * channels
+        data.fill(255, offset, offset + channels)
+      }
+    }
+  }
+  for (const { points, radius } of strokes) {
+    points.forEach((point, index) => {
+      paintCircle(point.x, point.y, radius)
+      const next = points[index + 1]
+      if (next === undefined) return
+      const dist = Math.hypot(next.x - point.x, next.y - point.y)
+      const steps = Math.ceil(dist / Math.max(radius / 2, 1))
+      for (let s = 1; s < steps; s += 1) {
+        const t = s / steps
+        paintCircle(point.x + (next.x - point.x) * t, point.y + (next.y - point.y) * t, radius)
+      }
+    })
+  }
+  return { data, width, height, channels }
+}

@@ -7,7 +7,7 @@ import type { Box } from '@shared/domain/recognition'
 import { DEFAULT_SETTINGS } from '@shared/domain/settings'
 import { createMainContext, createSettingsAccess } from '../../ipc/context'
 import { createMediaAllowlist } from '../../ipc/mediaAllowlist'
-import { cleanNames, cropImage, expandGif, rotate90 } from './tools'
+import { cleanNames, cropImage, expandGif, paintImage, rotate90 } from './tools'
 
 let base: string
 const ctx = createMainContext({
@@ -74,6 +74,47 @@ describe('cropImage (spec §7 bug 8: boxes must clip to the crop)', () => {
     const meta = await sharp(file).metadata()
     expect(meta.width).toBe(60)
     expect(meta.height).toBe(60)
+  })
+})
+
+describe('paintImage ("paint white" tool: bake strokes into the file, ignore that part of it)', () => {
+  it('paints a white disc at the stroke, keeps the rest, and backs up the original', async () => {
+    const file = path.join(base, 'e.png')
+    await sharp({ create: { width: 40, height: 40, channels: 3, background: '#336699' } })
+      .png()
+      .toFile(file)
+    const result = await paintImage(ctx, file, [{ points: [{ x: 10, y: 10 }], radius: 5 }])
+    const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true })
+    const pixelAt = (x: number, y: number): number[] => {
+      const offset = (y * info.width + x) * info.channels
+      return [...data.subarray(offset, offset + info.channels)]
+    }
+    expect(pixelAt(10, 10)).toEqual([255, 255, 255])
+    expect(pixelAt(39, 39)).not.toEqual([255, 255, 255]) // untouched corner, still the background
+    expect(await readdir(path.join(base, DEFAULT_SETTINGS.folders.backup))).toContain('e.png')
+    expect(result.backupPath).toContain(DEFAULT_SETTINGS.folders.backup)
+  })
+
+  it('interpolates between far-apart points so a fast drag paints a solid line', async () => {
+    const file = path.join(base, 'f.png')
+    await sharp({ create: { width: 40, height: 10, channels: 3, background: '#336699' } })
+      .png()
+      .toFile(file)
+    await paintImage(ctx, file, [
+      {
+        points: [
+          { x: 2, y: 5 },
+          { x: 37, y: 5 }
+        ],
+        radius: 3
+      }
+    ])
+    const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true })
+    const pixelAt = (x: number, y: number): number[] => {
+      const offset = (y * info.width + x) * info.channels
+      return [...data.subarray(offset, offset + info.channels)]
+    }
+    expect(pixelAt(20, 5)).toEqual([255, 255, 255]) // midpoint of the drag, not just the endpoints
   })
 })
 

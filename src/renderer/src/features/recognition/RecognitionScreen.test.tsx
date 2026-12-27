@@ -215,6 +215,7 @@ function install(): void {
         }
       }
     },
+    'recognition:paint': () => ({ ok: true, data: { backupPath: '/in/bkp/a.png', version: 789 } }),
     'recognition:cleanNames': () => ({ ok: true, data: { renamed: [] } }),
     'recognition:expandGif': () => ({
       ok: true,
@@ -724,6 +725,52 @@ describe('Recognition zoom window (spec §4.9)', () => {
     }
   })
 
+  it('Paint button (no keyboard shortcut) + drag + Apply paint bakes a white stroke into the file', async () => {
+    const user = userEvent.setup()
+    class FakeZoomImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 200
+      naturalHeight = 150
+      private currentSrc = ''
+      get src(): string {
+        return this.currentSrc
+      }
+      set src(value: string) {
+        this.currentSrc = value
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const store = await mountAndOpen()
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+
+      await user.click(within(dialog).getByRole('button', { name: 'Paint' }))
+      expect(within(dialog).queryByRole('button', { name: 'Apply paint' })).not.toBeInTheDocument()
+
+      // Same pan/scale as the Shift+drag test: a plain drag paints instead of panning.
+      fireEvent.pointerDown(overlay, { button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { button: 0, clientX: 420, clientY: 270 })
+      fireEvent.pointerUp(overlay, { button: 0, clientX: 420, clientY: 270 })
+      expect(dialog).toBeVisible() // a plain click/drag never closes the window
+
+      await user.click(within(dialog).getByRole('button', { name: 'Apply paint' }))
+
+      const paintCall = calls.find((c) => c.channel === 'recognition:paint')
+      expect(paintCall?.request).toMatchObject({ path: '/in/a.png' })
+      const strokes = (paintCall?.request as { strokes: { points: unknown[] }[] }).strokes
+      expect(strokes).toHaveLength(1)
+      expect(strokes[0]?.points.length).toBeGreaterThan(1)
+      await waitFor(() => expect(selectRecognition(store.getState()).items[0].version).toBe(789))
+      expect(within(dialog).queryByRole('button', { name: 'Apply paint' })).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('holding Shift over the picture shows a crosshair cursor; releasing it resets to default', async () => {
     await mountAndOpen()
     press('recognition.zoom')
@@ -880,6 +927,58 @@ describe('Recognition zoom window (spec §4.9)', () => {
     expect(() => press('recognitionZoom.class.0')).toThrow()
   })
 
+  it('a class key "P" picks that class instead of toggling paint (paint has no keyboard shortcut)', async () => {
+    handlers['recognition:loadConfig'] = () => ({
+      ok: true,
+      data: { classes: [{ id: 0, class: 'pedestrian', key: 'P' }] }
+    })
+    class FakeZoomImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      naturalWidth = 200
+      naturalHeight = 150
+      private currentSrc = ''
+      get src(): string {
+        return this.currentSrc
+      }
+      set src(value: string) {
+        this.currentSrc = value
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('Image', FakeZoomImage)
+    try {
+      const user = userEvent.setup()
+      const store = createAppStore()
+      render(
+        <Provider store={store}>
+          <RecognitionScreen />
+        </Provider>
+      )
+      await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+      await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
+
+      press('recognition.zoom')
+      const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+      expect(within(dialog).queryByText(/Class key collision/)).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Paint' })).toBeInTheDocument()
+
+      const overlay = within(dialog).getByTestId('recognition-zoom-overlay')
+      fireEvent.pointerDown(overlay, { shiftKey: true, button: 0, clientX: 400, clientY: 250 })
+      fireEvent.pointerMove(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+      fireEvent.pointerUp(overlay, { shiftKey: true, button: 0, clientX: 450, clientY: 300 })
+
+      press('recognitionZoom.class.0') // "pedestrian [P]": adds the pending box, doesn't touch paint
+      expect(selectRecognition(store.getState()).items[0].manualBoxes).toHaveLength(1)
+      expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].classId).toBe(0)
+      // Paint was never toggled on by the "P" keypress: no paint canvas drag was ever armed, so
+      // nothing but the box above got dispatched.
+      expect(within(dialog).queryByRole('button', { name: 'Apply paint' })).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('a class panel lists this image\'s classes alphabetically; hovering highlights its boxes', async () => {
     const user = userEvent.setup()
     await mountAndOpen()
@@ -901,6 +1000,24 @@ describe('Recognition zoom window (spec §4.9)', () => {
     await user.hover(items[0]) // "car"
     expect(getComputedStyle(carBox).backgroundColor).toBe('rgb(255, 255, 255)')
     expect(getComputedStyle(personBox).backgroundColor).not.toBe('rgb(255, 255, 255)')
+  })
+
+  it('the "Hide classes" button / 2 key hides and shows the zoom class panel', async () => {
+    const user = userEvent.setup()
+    await mountAndOpen()
+    const [firstPanel] = screen.getAllByTestId('recognition-panel')
+    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
+    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
+
+    press('recognition.zoom')
+    const dialog = await screen.findByRole('dialog', { name: '/in/a.png' })
+    expect(within(dialog).getByTestId('recognition-zoom-class-panel')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Hide classes [2]' }))
+    expect(within(dialog).queryByTestId('recognition-zoom-class-panel')).not.toBeInTheDocument()
+
+    press('recognitionZoom.toggleClassPanel')
+    expect(within(dialog).getByTestId('recognition-zoom-class-panel')).toBeInTheDocument()
   })
 
   it('clicking a class panel entry re-classes every box of that class in this image', async () => {

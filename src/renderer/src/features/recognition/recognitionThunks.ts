@@ -2,6 +2,7 @@
 import type {
   AcceptRecognitionImageResult,
   Box,
+  PaintStroke,
   RecognitionItem,
   RecognitionSplit
 } from '@shared/domain/recognition'
@@ -448,6 +449,33 @@ export const cropActive = createAppAsyncThunk(
     } catch (error: unknown) {
       dispatch(
         notify('error', 'Could not crop the image', { detail: toSerializedError(error).message })
+      )
+    }
+  }
+)
+
+/**
+ * Zoom window "paint white" tool: bakes the drawn strokes into the file (e.g. painting over a
+ * toy/animated look-alike so training ignores it). Bumps `version` only -- boxes are untouched,
+ * painting never changes their geometry.
+ */
+export const paintActive = createAppAsyncThunk(
+  'recognition/paintActive',
+  async (strokes: readonly PaintStroke[], { getState, dispatch }) => {
+    const state = selectRecognition(getState())
+    const index = activeItemIndex(state.position, state.activePanel)
+    const item = activeItem(state.items, state.position, state.activePanel)
+    if (state.sessionId === null || item === null || strokes.length === 0) return
+    try {
+      const result = await call('recognition:paint', {
+        sessionId: state.sessionId,
+        path: item.path,
+        strokes
+      })
+      dispatch(itemReplaced({ index, item: { ...item, version: result.version } }))
+    } catch (error: unknown) {
+      dispatch(
+        notify('error', 'Could not paint the image', { detail: toSerializedError(error).message })
       )
     }
   }

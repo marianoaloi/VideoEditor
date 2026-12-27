@@ -73,6 +73,7 @@ import {
   ignoreCurrent,
   loadRecognitionConfigFromFile,
   openRecognitionFolder,
+  paintActive,
   reloadFromFile,
   rerunAi,
   restorePrevious,
@@ -403,6 +404,7 @@ export default function RecognitionScreen() {
               boxRemoved({ index: activeItemIndex(state.position, state.activePanel), boxId })
             )
           }
+          onPaint={(strokes) => void dispatch(paintActive(strokes))}
         />
       )}
     </ScreenRoot>

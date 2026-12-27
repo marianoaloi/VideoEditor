@@ -176,6 +176,31 @@ export const CropRecognitionImageResultSchema = z.object({
 })
 export type CropRecognitionImageResult = z.infer<typeof CropRecognitionImageResultSchema>
 
+/**
+ * One brush drag in the zoom window's "paint white" tool: a polyline of points plus a radius,
+ * all in source (natural, already-oriented) pixels so it bakes correctly at any zoom level.
+ */
+export const PaintStrokeSchema = z.object({
+  points: z.array(z.object({ x: z.number(), y: z.number() })).min(1),
+  radius: z.number().positive()
+})
+export type PaintStroke = z.infer<typeof PaintStrokeSchema>
+
+/** Paints every stroke white directly into the file (spec extension: "ignore this part of the
+ * image"), the same destructive in-place edit as rotate/crop -- a backup is kept. No `boxes` in
+ * or out: painting never changes box geometry, only pixels. */
+export const PaintRecognitionImageRequestSchema = z.object({
+  sessionId: IdSchema,
+  path: AbsPathSchema,
+  strokes: z.array(PaintStrokeSchema).min(1)
+})
+export type PaintRecognitionImageRequest = z.input<typeof PaintRecognitionImageRequestSchema>
+export const PaintRecognitionImageResultSchema = z.object({
+  backupPath: AbsPathSchema,
+  version: NonNegIntSchema
+})
+export type PaintRecognitionImageResult = z.infer<typeof PaintRecognitionImageResultSchema>
+
 export const ExpandRecognitionGifRequestSchema = z.object({
   sessionId: IdSchema,
   path: AbsPathSchema

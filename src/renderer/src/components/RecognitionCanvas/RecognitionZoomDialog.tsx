@@ -13,11 +13,22 @@
  *
  * The configured class keys work here too, same add/remove-class semantics as the main panel.
  * A class key that collides with one of this window's own fixed keys (`Escape`, `Ctrl+S`,
- * `Ctrl+Shift+S`, `+`, `-`, `1`, `F`) does not get bound here -- the fixed key wins, same policy
- * as the main panel's own collisions -- and a warning banner says why.
+ * `Ctrl+Shift+S`, `+`, `-`, `1`, `F`, `2`) does not get bound here -- the fixed key wins, same
+ * policy as the main panel's own collisions -- and a warning banner says why.
  *
  * A floating panel (`ZoomClassPanel`) on the right lets re-classing/deleting act on a whole class
- * or on a single box within it -- see that file for the hover/click/Shift+click details.
+ * or on a single box within it -- see that file for the hover/click/Shift+click details. It can
+ * cover boxes underneath it, so `2` (or the "Hide/show classes" button) toggles it off.
+ *
+ * "Paint white" tool (the "Paint" button only -- deliberately no keyboard shortcut, so it can
+ * never collide with a configured class key and silently swallow clicks meant for re-classing,
+ * which is used far more often): while on, a plain drag (no Shift, so it never fights with
+ * Shift+drag's box-drawing or ZoomCanvas's own pan) paints a white brush stroke instead, in source
+ * pixels so the brush looks the same size on screen at any zoom. Strokes stay local (a live
+ * preview canvas) until "Apply paint" bakes them into the file via `recognition:paint` -- a
+ * destructive edit, same as rotate/crop, with a backup kept on disk. Meant for masking out a
+ * look-alike part of the picture (e.g. a toy/animation) that would otherwise teach the detector
+ * the wrong thing.
  */
 import {
   useCallback,
@@ -31,6 +42,8 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import IconButton from '@mui/material/IconButton'
+import Slider from '@mui/material/Slider'
+import Typography from '@mui/material/Typography'
 import { NEUTRAL_SLIDERS, type SliderValues } from '@shared/core/adjustments'
 import { pixelBoundsToBox } from '@shared/core/boxMath'
 import type { Point } from '@shared/core/cropMath'
@@ -47,7 +60,11 @@ import {
   zoomToFit,
   type Pan
 } from '@shared/core/zoomMath'
-import type { Box as RecognitionBox, ClassEntry } from '@shared/domain/recognition'
+import type {
+  Box as RecognitionBox,
+  ClassEntry,
+  PaintStroke
+} from '@shared/domain/recognition'
 import { useAppDispatch } from '../../app/hooks'
 import { modalClosed, modalOpened } from '../../app/keymap/keymapSlice'
 import type { KeyBinding } from '../../app/keymap/types'
@@ -93,6 +110,13 @@ export interface RecognitionZoomDialogProps {
   onRemoveClass: (classId: number) => void
   onReclassClass: (classId: number, newClassId: number) => void
   onRemoveBox: (boxId: string) => void
+  onPaint: (strokes: readonly PaintStroke[]) => void
+}
+
+/** A brush stroke still being drawn, or waiting locally for "Apply paint": natural pixels. */
+interface ActiveStroke {
+  readonly points: readonly Point[]
+  readonly radius: number
 }
 
 const FALLBACK_VIEWPORT = { width: 900, height: 560 }
@@ -128,11 +152,13 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     onAddBox,
     onRemoveClass,
     onReclassClass,
-    onRemoveBox
+    onRemoveBox,
+    onPaint
   } = props
   const dispatch = useAppDispatch()
   const { ref, size } = useElementSize<HTMLDivElement>()
   const container = useRef<HTMLDivElement | null>(null)
+  const paintCanvas = useRef<HTMLCanvasElement | null>(null)
   const setContainerRef = useCallback(
     (node: HTMLDivElement | null) => {
       container.current = node
@@ -153,6 +179,11 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const [hoveredClassId, setHoveredClassId] = useState<number | null>(null)
   const [hoveredBoxId, setHoveredBoxId] = useState<string | null>(null)
   const [reclassClassId, setReclassClassId] = useState<number | null>(null)
+  const [showClassPanel, setShowClassPanel] = useState(true)
+  const [paintMode, setPaintMode] = useState(false)
+  const [brushRadius, setBrushRadius] = useState(16) // screen pixels, independent of zoom
+  const [strokes, setStrokes] = useState<readonly PaintStroke[]>([])
+  const [currentStroke, setCurrentStroke] = useState<ActiveStroke | null>(null)
   const pressAt = useRef<{ x: number; y: number; moved: boolean } | null>(null)
 
   useEffect(() => {
@@ -163,6 +194,8 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     setHoveredClassId(null)
     setHoveredBoxId(null)
     setReclassClassId(null)
+    setStrokes([])
+    setCurrentStroke(null)
     // Reset only when another picture is opened/decoded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, imageUrl, natural.width, natural.height])
@@ -176,6 +209,8 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
       setHoveredClassId(null)
       setHoveredBoxId(null)
       setReclassClassId(null)
+      setStrokes([])
+      setCurrentStroke(null)
       pressAt.current = null
     }
   }, [open, dispatch])
@@ -286,6 +321,12 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
       keys: ['F'],
       description: 'Fit the picture to the window',
       run: fit
+    },
+    {
+      id: 'recognitionZoom.toggleClassPanel',
+      keys: ['2'],
+      description: 'Hide/show the classes panel',
+      run: () => setShowClassPanel((prev) => !prev)
     }
   ]
   // This window's own fixed keys win over a configured class key, same policy as the main
@@ -321,12 +362,21 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
   const drawMode = showOverlay && (shiftHeld || pending.anchor !== null)
 
   const onOverlayPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!showOverlay || !event.shiftKey || event.button !== 0) return
-    // Stop ZoomCanvas's own drag-to-pan from starting for this gesture: Shift+drag draws instead.
-    event.stopPropagation()
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    pressAt.current = { x: event.clientX, y: event.clientY, moved: false }
-    setPending(pressPendingBox(toNaturalPoint(event), natural))
+    if (!showOverlay || event.button !== 0) return
+    if (event.shiftKey) {
+      // Stop ZoomCanvas's own drag-to-pan for this gesture: Shift+drag draws a box instead.
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      pressAt.current = { x: event.clientX, y: event.clientY, moved: false }
+      setPending(pressPendingBox(toNaturalPoint(event), natural))
+      return
+    }
+    if (paintMode) {
+      // A plain drag paints instead of panning while this tool is on.
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      setCurrentStroke({ points: [toNaturalPoint(event)], radius: brushRadius / view.scale })
+    }
   }
   const onOverlayPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
     // The window may have opened with Shift already held (Shift+click in the main panel), before
@@ -335,13 +385,22 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
     const press = pressAt.current
     // A drag that wanders back near its start is still a drag, not a click.
     if (press !== null && distance(event, press) >= CLICK_SLOP_PX) press.moved = true
-    if (pending.anchor === null) return
-    setPending((prev) => movePendingBox(prev, toNaturalPoint(event), natural))
+    if (pending.anchor !== null) setPending((prev) => movePendingBox(prev, toNaturalPoint(event), natural))
+    if (currentStroke !== null) {
+      const point = toNaturalPoint(event)
+      setCurrentStroke((prev) => (prev === null ? prev : { ...prev, points: [...prev.points, point] }))
+    }
   }
   const finishDraw = (): void => {
     pressAt.current = null
     if (pending.anchor === null) return
     setPending((prev) => releasePendingBox(prev))
+  }
+  const finishPaint = (): void => {
+    setCurrentStroke((prev) => {
+      if (prev !== null) setStrokes((prevStrokes) => [...prevStrokes, prev])
+      return null
+    })
   }
   const onOverlayPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const press = pressAt.current
@@ -352,7 +411,48 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
       return
     }
     finishDraw()
+    finishPaint()
   }
+
+  useEffect(() => {
+    const canvas = paintCanvas.current
+    const ctx = canvas?.getContext('2d') ?? null
+    if (canvas === null || ctx === null) return
+    canvas.width = viewport.width
+    canvas.height = viewport.height
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    const drawStroke = (points: readonly Point[], radius: number): void => {
+      const screenRadius = radius * view.scale
+      const toScreen = (p: Point): Point => ({
+        x: view.pan.x + p.x * view.scale,
+        y: view.pan.y + p.y * view.scale
+      })
+      const first = points[0]
+      if (first === undefined) return
+      if (points.length === 1) {
+        const p = toScreen(first)
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, screenRadius, 0, Math.PI * 2)
+        ctx.fill()
+        return
+      }
+      ctx.lineWidth = screenRadius * 2
+      ctx.beginPath()
+      const start = toScreen(first)
+      ctx.moveTo(start.x, start.y)
+      for (const point of points.slice(1)) {
+        const p = toScreen(point)
+        ctx.lineTo(p.x, p.y)
+      }
+      ctx.stroke()
+    }
+    for (const stroke of strokes) drawStroke(stroke.points, stroke.radius)
+    if (currentStroke !== null) drawStroke(currentStroke.points, currentStroke.radius)
+  }, [strokes, currentStroke, view.pan.x, view.pan.y, view.scale, viewport.width, viewport.height])
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen aria-labelledby="recognition-zoom-title">
@@ -378,8 +478,11 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             onPointerDownCapture={onOverlayPointerDownCapture}
             onPointerMove={onOverlayPointerMove}
             onPointerUp={onOverlayPointerUp}
-            onPointerCancel={finishDraw}
-            $drawMode={drawMode}
+            onPointerCancel={() => {
+              finishDraw()
+              finishPaint()
+            }}
+            $drawMode={drawMode || paintMode}
           >
             <ZoomCanvas
               image={loaded.image}
@@ -390,7 +493,7 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
               rotation={sliders.rotation}
               adjust={{ bright: sliders.brightness / 255, contrast: sliders.contrast / 100 }}
               onView={(scale, pan) => setView({ scale, pan })}
-              cursor={drawMode ? 'crosshair' : 'grab'}
+              cursor={drawMode ? 'crosshair' : paintMode ? 'cell' : 'grab'}
             />
             {showOverlay && (
               <ZoomBoxOverlay
@@ -418,8 +521,13 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
                 }}
               />
             )}
+            <canvas
+              ref={paintCanvas}
+              data-testid="recognition-zoom-paint-canvas"
+              style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+            />
           </OverlayContainer>
-          {showOverlay && (
+          {showOverlay && showClassPanel && (
             <ZoomClassPanel
               boxes={boxes}
               classes={classes}
@@ -430,14 +538,16 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
             />
           )}
         </StageArea>
-        {showOverlay && classes.length > 0 && (
+        {showOverlay && (classes.length > 0 || paintMode) && (
           <HintRow>
             <HintText variant="caption">
-              {pending.rect === null
-                ? 'Shift+drag to draw a box · Shift+click to save and close'
-                : 'Pick a class to add the drawn box:'}
+              {paintMode
+                ? 'Drag to paint white · "Apply paint" bakes it into the file'
+                : pending.rect === null
+                  ? 'Shift+drag to draw a box · Shift+click to save and close'
+                  : 'Pick a class to add the drawn box:'}
             </HintText>
-            <ClassButtons classes={classes} onPick={handleClassPick} />
+            {!paintMode && <ClassButtons classes={classes} onPick={handleClassPick} />}
           </HintRow>
         )}
         <CropSliders values={sliders} rotationStep={1} onChange={setSliders} />
@@ -466,6 +576,57 @@ export default function RecognitionZoomDialog(props: RecognitionZoomDialogProps)
           <Button size="small" onClick={fit}>
             Fit [F]
           </Button>
+          <Button size="small" onClick={() => setShowClassPanel((prev) => !prev)}>
+            {showClassPanel ? 'Hide classes [2]' : 'Show classes [2]'}
+          </Button>
+          <Button
+            size="small"
+            variant={paintMode ? 'contained' : 'text'}
+            onClick={() => setPaintMode((prev) => !prev)}
+          >
+            Paint
+          </Button>
+          {paintMode && (
+            <>
+              <Typography variant="caption" noWrap>
+                Brush
+              </Typography>
+              <Slider
+                size="small"
+                aria-label="Brush size"
+                min={4}
+                max={60}
+                value={brushRadius}
+                onChange={(_, v) => setBrushRadius(Array.isArray(v) ? (v[0] ?? brushRadius) : v)}
+                sx={{ width: 80 }}
+              />
+            </>
+          )}
+          {(strokes.length > 0 || currentStroke !== null) && (
+            <>
+              <Button
+                size="small"
+                onClick={() => {
+                  setStrokes([])
+                  setCurrentStroke(null)
+                }}
+              >
+                Clear paint
+              </Button>
+              <Button
+                size="small"
+                variant="contained"
+                color="error"
+                onClick={() => {
+                  onPaint(currentStroke === null ? strokes : [...strokes, currentStroke])
+                  setStrokes([])
+                  setCurrentStroke(null)
+                }}
+              >
+                Apply paint
+              </Button>
+            </>
+          )}
         </ZoomControlsRow>
       </DialogRoot>
       <ReclassDialog

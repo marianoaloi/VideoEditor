@@ -11,6 +11,7 @@ export const RECOGNITION_INVOKE_CHANNELS = channelNames<keyof RecognitionInvoke 
   'recognition:restore',
   'recognition:rotate90',
   'recognition:crop',
+  'recognition:paint',
   'recognition:expandGif',
   'recognition:cleanNames',
   'recognition:predict',
