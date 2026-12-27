@@ -110,7 +110,7 @@ const recognitionSlice = createSlice({
       state.autoReview = false
       state.autoReviewStop = action.payload
     },
-    /** Reload from file / clear / copy-to-next/prev all land here (spec §4.3 keys `2`, `4`, Ctrl+D). */
+    /** Reload from file / clear / copy-to-prev all land here (spec §4.3 keys `2`, `4`, Ctrl+Shift+D). */
     manualBoxesSet(state, action: PayloadAction<{ index: number; boxes: Box[] }>) {
       const item = state.items[action.payload.index]
       if (item === undefined) return

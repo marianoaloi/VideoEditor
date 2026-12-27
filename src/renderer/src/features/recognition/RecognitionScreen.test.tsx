@@ -337,9 +337,9 @@ describe('Recognition screen', () => {
     expect(acceptSplits()).toEqual(['train'])
   })
 
-  it('Ctrl+F sends split "test" and advances', async () => {
+  it('Ctrl+F / Ctrl+D send split "test" and advance', async () => {
     const store = await mountAndOpen()
-    expect(allHandlersFor('recognition.nextTest').keys).toEqual(['Ctrl+F'])
+    expect(allHandlersFor('recognition.nextTest').keys).toEqual(['Ctrl+F', 'Ctrl+D'])
     press('recognition.nextTest')
     await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
     expect(acceptSplits()).toEqual(['test'])
@@ -350,9 +350,9 @@ describe('Recognition screen', () => {
     expect(screen.getByTestId('item-label')).toHaveTextContent('/in/b.png 2/5')
   })
 
-  it('Shift+F sends split "validation" and advances', async () => {
+  it('Ctrl+V sends split "validation" and advances', async () => {
     const store = await mountAndOpen()
-    expect(allHandlersFor('recognition.nextValidation').keys).toEqual(['Shift+F'])
+    expect(allHandlersFor('recognition.nextValidation').keys).toEqual(['Ctrl+V'])
     press('recognition.nextValidation')
     await waitFor(() => expect(selectRecognition(store.getState()).position).toBe(1))
     expect(acceptSplits()).toEqual(['validation'])
@@ -523,20 +523,6 @@ describe('Recognition key table (Phase 6)', () => {
       expect(selectRecognition(store.getState()).items[0].version).toBe(123)
     })
     expect(selectRecognition(store.getState()).items[0].manualBoxes?.[0].cx).toBe(0.9)
-  })
-
-  it('Ctrl+D copies the active boxes to the next image', async () => {
-    const user = userEvent.setup()
-    const store = await mountAndOpen()
-    const [firstPanel] = screen.getAllByTestId('recognition-panel')
-    await user.click(within(firstPanel).getByRole('button', { name: 'draw-box' }))
-    await user.click(screen.getByRole('button', { name: 'person [Q]' }))
-
-    press('recognition.copyNext')
-    const state = selectRecognition(store.getState())
-    expect(state.items[1].manualBoxes).toHaveLength(1)
-    expect(state.items[1].manualBoxes?.[0]).toEqual(state.items[0].manualBoxes?.[0])
-    expect(state.items[1].manualBoxes).not.toBe(state.items[0].manualBoxes) // deep-copied (bug 3)
   })
 
   it('Ctrl+Shift+F copies AI boxes to manual, then accepts and advances', async () => {

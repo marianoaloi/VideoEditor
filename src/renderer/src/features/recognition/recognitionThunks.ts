@@ -275,18 +275,7 @@ export const ensureBoxesLoaded = createAppAsyncThunk(
   }
 )
 
-/** Copy the active image's boxes to its neighbour (spec §4.3 Ctrl+D / Ctrl+Shift+D), deep-copied. */
-export const copyBoxesToNext = createAppAsyncThunk(
-  'recognition/copyBoxesToNext',
-  (_: void, { getState, dispatch }) => {
-    const state = selectRecognition(getState())
-    const fromIndex = activeItemIndex(state.position, state.activePanel)
-    const from = state.items[fromIndex]
-    if (from === undefined || state.items[fromIndex + 1] === undefined) return
-    dispatch(manualBoxesSet({ index: fromIndex + 1, boxes: cloneBoxes(from.manualBoxes ?? []) }))
-  }
-)
-
+/** Copy the active image's boxes to the previous one (spec §4.3 Ctrl+Shift+D), deep-copied. */
 export const copyBoxesToPrev = createAppAsyncThunk(
   'recognition/copyBoxesToPrev',
   (_: void, { getState, dispatch }) => {

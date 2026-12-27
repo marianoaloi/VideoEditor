@@ -29,7 +29,6 @@ export interface RecognitionKeyActions {
   toggleHideTags(): void
   clearBoxes(): void
   rotate(): void
-  copyToNext(): void
   copyToPrev(): void
   copyAiToManualThenNext(): void
   openZoom(): void
@@ -56,7 +55,7 @@ export const BUILTIN_RECOGNITION_KEYS: readonly string[] = [
   'Ctrl+D',
   'Ctrl+Shift+D',
   'Ctrl+F',
-  'Shift+F',
+  'Ctrl+V',
   'Ctrl+Shift+F',
   'Ctrl+S',
   'Ctrl+Shift+S',
@@ -83,13 +82,13 @@ export function buildRecognitionBindings(
     ),
     bind(
       'nextTest',
-      ['Ctrl+F'],
+      ['Ctrl+F', 'Ctrl+D'],
       'Accept the current image into the test split and go to the next one',
       actions.nextTest
     ),
     bind(
       'nextValidation',
-      ['Shift+F'],
+      ['Ctrl+V'],
       'Accept the current image into the validation split and go to the next one',
       actions.nextValidation
     ),
@@ -100,7 +99,6 @@ export function buildRecognitionBindings(
     bind('hideTags', ['3'], 'Hide / show the boxes', actions.toggleHideTags),
     bind('clearBoxes', ['4'], 'Clear all boxes of the active image', actions.clearBoxes),
     bind('rotate', ['End'], 'Rotate the active image 90 degrees', actions.rotate),
-    bind('copyNext', ['Ctrl+D'], 'Copy the boxes to the next image', actions.copyToNext),
     bind('copyPrev', ['Ctrl+Shift+D'], 'Copy the boxes to the previous image', actions.copyToPrev),
     bind(
       'copyAiThenNext',

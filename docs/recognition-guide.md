@@ -69,7 +69,7 @@ combinations (`Ctrl+Q`) are **not** useful here — only the bare key is read.
 toolbar (but the built-in still wins; the class button becomes unreachable by keyboard):
 
 ```
-A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+F, Shift+F, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
+A, F, I, Z, 1, 2, 3, 4, End, Ctrl+D, Ctrl+Shift+D, Ctrl+F, Ctrl+V, Ctrl+Shift+F, Ctrl+S, Ctrl+Shift+S, Shift+S
 ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 ```
 
@@ -78,8 +78,8 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | Key(s) | Action |
 |---|---|
 | `→` / `Space` / `F` | Accept the current image into the train split (`tmp/train/images`+`tmp/train/labels`) and advance |
-| `Ctrl+F` | Accept the current image into the test split (`tmp/test/images`+`tmp/test/labels`) and advance |
-| `Shift+F` | Accept the current image into the validation split (`tmp/validation/images`+`tmp/validation/labels`) and advance |
+| `Ctrl+F` / `Ctrl+D` | Accept the current image into the test split (`tmp/test/images`+`tmp/test/labels`) and advance |
+| `Ctrl+V` | Accept the current image into the validation split (`tmp/validation/images`+`tmp/validation/labels`) and advance |
 | `←` / `↓` / `A` | Undo the previous accept/ignore and step back |
 | `↑` / `I` / `Z` | Ignore the current image (moves it to `ignore/`) |
 | `1` | Re-run AI on the active image (clears boxes, predicts, copies AI → manual) |
@@ -89,7 +89,6 @@ ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Space
 | `End` | Rotate the active image 90° (boxes rotate with it) |
 | `Shift+S` | Crop the active image (drag a rectangle, boxes clip to it) |
 | `Ctrl+S` / `Ctrl+Shift+S` | Open the zoom/inspect window |
-| `Ctrl+D` | Copy the active image's boxes to the next image |
 | `Ctrl+Shift+D` | Copy the active image's boxes to the previous image |
 | `Ctrl+Shift+F` | Copy AI boxes to manual, then accept (train split) and advance |
 | *your class key* | With a box just drawn: add it with that class. With nothing drawn: remove every box of that class from the active image |
