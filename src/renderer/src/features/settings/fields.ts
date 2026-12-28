@@ -142,6 +142,15 @@ export const SECTIONS: readonly SectionDef[] = [
       }),
       f('imageTriage', 'sendPreclean', 'Clean zero-byte files and logs before "send"', 'bool')
     ]
+  },
+  {
+    id: 'recognition',
+    title: 'Recognition',
+    fields: [
+      f('recognition', 'panelCount', 'Images shown side by side', 'int', {
+        help: '1 to 6: many to compare boxes across pictures, or just 1 to focus on a single busy image.'
+      })
+    ]
   }
 ]
 
@@ -203,7 +212,7 @@ function withClearedHookKeys(base: Settings['hooks'], next: Settings['hooks']): 
 /** Sections that differ between the stored settings and the draft, as a deep-partial patch. */
 export function buildPatch(base: Settings, draft: Settings): SettingsPatch {
   const patch: Record<string, unknown> = {}
-  for (const section of ['folders', 'thresholds', 'ffmpeg', 'player', 'videoTriage', 'thumbs', 'imageTriage', 'hooks'] as const) {
+  for (const section of ['folders', 'thresholds', 'ffmpeg', 'player', 'videoTriage', 'thumbs', 'imageTriage', 'recognition', 'hooks'] as const) {
     if (JSON.stringify(base[section]) === JSON.stringify(draft[section])) continue
     patch[section] =
       section === 'hooks' ? withClearedHookKeys(base.hooks, draft.hooks) : draft[section]

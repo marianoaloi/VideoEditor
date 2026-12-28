@@ -130,10 +130,12 @@ A box's border/label colour says where it came from — the legend next to **Aut
 it out: yellow **Manual** (hand-drawn), red **AI** (predicted), teal **File** (loaded from a label
 file on disk).
 
-Multiple images can be visible at once (1 panel for a single image, 4 otherwise). Clicking a
-panel makes it the **active** one — tagging keys (`1`-`4`, class keys, `End`, `Shift+S`, draw)
-act on the active panel. **Accept/Ignore/Prev always act on the first (leftmost) panel**,
-regardless of which one is active — that's deliberate, not a bug.
+Multiple images can be visible at once (1 panel for a single image, otherwise as many as
+Settings → Recognition → "Images shown side by side" says, 1 to 6 — more to compare boxes
+across pictures at a glance, or just 1 to focus on a single busy image). Clicking a panel makes
+it the **active** one — tagging keys (`1`-`4`, class keys, `End`, `Shift+S`, draw) act on the
+active panel. **Accept/Ignore/Prev always act on the first (leftmost) panel**, regardless of
+which one is active — that's deliberate, not a bug.
 
 Not implemented (and not applicable to this app): `Ctrl+Shift+A`/`Ctrl+Shift+Q` ("accept and
 close/clone") and CLI/embedding args — those existed in the original tool for a different

@@ -12,9 +12,11 @@ import type {
 import type { InvokeChannel, RendererApi } from '@shared/ipc/contract'
 import { setBridge } from '../../app/api'
 import { allHandlers, clearHandlers } from '../../app/keymap/registry'
+import { DEFAULT_SETTINGS } from '@shared/domain/settings'
 import { createAppStore } from '../../app/store'
 import RecognitionScreen from './RecognitionScreen'
 import { autoReviewStarted, selectRecognition } from './recognitionSlice'
+import { settingsReceived } from '../settings/settingsSlice'
 
 type Handler = (request: unknown) => IpcResult<unknown> | Promise<IpcResult<unknown>>
 
@@ -295,6 +297,20 @@ describe('Recognition screen', () => {
     await mountAndOpen()
     expect(screen.getAllByTestId('recognition-panel')).toHaveLength(4)
     expect(screen.getByTestId('item-label')).toHaveTextContent('/in/a.png 1/5')
+  })
+
+  it('the settings "Images shown side by side" count controls how many panels are visible', async () => {
+    const user = userEvent.setup()
+    const store = createAppStore()
+    store.dispatch(settingsReceived({ ...DEFAULT_SETTINGS, recognition: { panelCount: 1 } }))
+    render(
+      <Provider store={store}>
+        <RecognitionScreen />
+      </Provider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Open Folder' }))
+    await waitFor(() => expect(selectRecognition(store.getState()).status).toBe('ready'))
+    expect(screen.getAllByTestId('recognition-panel')).toHaveLength(1)
   })
 
   it('shows a Manual/AI/File box-colour legend next to Auto Review', async () => {

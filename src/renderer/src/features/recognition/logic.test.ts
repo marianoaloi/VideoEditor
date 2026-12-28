@@ -26,21 +26,24 @@ function item(partial: Partial<RecognitionItem>): RecognitionItem {
   }
 }
 
-describe('panelCount (spec §4.2)', () => {
-  it('is 1 for zero or one item, 4 otherwise', () => {
-    expect(panelCount(0)).toBe(1)
-    expect(panelCount(1)).toBe(1)
-    expect(panelCount(2)).toBe(4)
-    expect(panelCount(10)).toBe(4)
+describe('panelCount (spec §4.2, settings §2 "Images shown side by side")', () => {
+  it('is 1 for zero or one item, the configured max otherwise', () => {
+    expect(panelCount(0, 4)).toBe(1)
+    expect(panelCount(1, 4)).toBe(1)
+    expect(panelCount(2, 4)).toBe(4)
+    expect(panelCount(10, 4)).toBe(4)
+    expect(panelCount(10, 1)).toBe(1)
+    expect(panelCount(10, 6)).toBe(6)
   })
 })
 
 describe('visiblePanels / currentItem', () => {
   const items = [item({ id: 'a' }), item({ id: 'b' }), item({ id: 'c' })]
 
-  it('shows up to panelCount items starting at position', () => {
-    expect(visiblePanels(items, 0).map((i) => i.id)).toEqual(['a', 'b', 'c'])
-    expect(visiblePanels(items, 2).map((i) => i.id)).toEqual(['c'])
+  it('shows up to the configured panel count, starting at position', () => {
+    expect(visiblePanels(items, 0, 4).map((i) => i.id)).toEqual(['a', 'b', 'c'])
+    expect(visiblePanels(items, 2, 4).map((i) => i.id)).toEqual(['c'])
+    expect(visiblePanels(items, 0, 1).map((i) => i.id)).toEqual(['a'])
   })
 
   it('currentItem is always the first visible panel, never the active one (fixes spec §7 bug 2)', () => {

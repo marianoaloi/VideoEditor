@@ -112,6 +112,12 @@ export const ImageTriageSettingsSchema = z.object({
   sendPreclean: z.boolean()
 });
 
+export const RecognitionSettingsSchema = z.object({
+  /** How many images the viewer shows side by side, 1..6: many to compare boxes across
+   * pictures, or just 1 to focus on a single busy image. */
+  panelCount: z.number().int().min(1).max(6)
+});
+
 export const HooksSettingsSchema = z.object({
   uploadOutputs: CommandTemplateSchema,
   uploadAll: CommandTemplateSchema,
@@ -131,6 +137,7 @@ export const SettingsSchema = z.object({
   videoTriage: VideoTriageSettingsSchema,
   thumbs: ThumbsSettingsSchema,
   imageTriage: ImageTriageSettingsSchema,
+  recognition: RecognitionSettingsSchema,
   hooks: HooksSettingsSchema
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -143,6 +150,7 @@ export const SETTINGS_SECTIONS = [
   'videoTriage',
   'thumbs',
   'imageTriage',
+  'recognition',
   'hooks'
 ] as const satisfies readonly (keyof Settings)[];
 export const SettingsSectionSchema = z.enum(SETTINGS_SECTIONS);
@@ -207,6 +215,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoAdvanceMs: 1000,
     sendPreclean: true
   },
+  recognition: { panelCount: 4 },
   hooks: DEFAULT_HOOKS
 };
 

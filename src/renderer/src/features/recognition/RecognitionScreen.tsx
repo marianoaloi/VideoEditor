@@ -100,7 +100,8 @@ export default function RecognitionScreen() {
   const dispatch = useAppDispatch()
   const toast = useNotify()
   const state = useAppSelector(selectRecognition)
-  const panels = visiblePanels(state.items, state.position)
+  const maxPanels = useAppSelector((s) => s.settings.value?.recognition.panelCount ?? 4)
+  const panels = visiblePanels(state.items, state.position, maxPanels)
   const description = descriptionLine(state.items, state.position)
 
   const [pending, setPending] = useState<PendingBoxModel>(EMPTY_PENDING_BOX)

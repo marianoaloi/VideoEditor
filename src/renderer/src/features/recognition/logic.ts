@@ -8,16 +8,21 @@
  */
 import type { ClassEntry, RecognitionItem, TagDiffKind } from '@shared/domain/recognition'
 
-/** 1 panel for a single-file/single-item session; 4 otherwise (spec §4.2). */
-export function panelCount(itemCount: number): 1 | 4 {
-  return itemCount <= 1 ? 1 : 4
+/**
+ * 1 panel for a single-file/single-item session; `maxPanels` otherwise (spec §4.2, settings
+ * §2's "Images shown side by side", 1..6: many to compare boxes across pictures, or just 1 to
+ * focus on a single busy image).
+ */
+export function panelCount(itemCount: number, maxPanels: number): number {
+  return itemCount <= 1 ? 1 : maxPanels
 }
 
 export function visiblePanels(
   items: readonly RecognitionItem[],
-  position: number
+  position: number,
+  maxPanels: number
 ): RecognitionItem[] {
-  return items.slice(position, position + panelCount(items.length))
+  return items.slice(position, position + panelCount(items.length, maxPanels))
 }
 
 export function currentItem(
