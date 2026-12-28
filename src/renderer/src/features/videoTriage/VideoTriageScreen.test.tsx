@@ -160,6 +160,20 @@ describe('Video Triage screen', () => {
     expect([draft.low, draft.high, activeHandle]).toEqual([0, 59_900, 0])
   })
 
+  it('H hides the title, the toolbar and the info bar for a full preview, keeping the item label', async () => {
+    await mount()
+    expect(screen.getByRole('heading', { name: 'Video Triage' })).toBeInTheDocument()
+    expect(screen.getByTestId('info-fileSize')).toBeInTheDocument()
+    expect(screen.getByTestId('item-label')).toBeInTheDocument()
+    press('videoTriage.toggleInfo')
+    expect(screen.queryByRole('heading', { name: 'Video Triage' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('info-fileSize')).not.toBeInTheDocument()
+    expect(screen.getByTestId('item-label')).toBeInTheDocument()
+    press('videoTriage.toggleInfo')
+    expect(screen.getByRole('heading', { name: 'Video Triage' })).toBeInTheDocument()
+    expect(screen.getByTestId('info-fileSize')).toBeInTheDocument()
+  })
+
   it('A / F move to L / R and advance; B undoes the latest decision (checklist 36)', async () => {
     const store = await mount()
     handlers['fileops:undo'] = () => ({
@@ -306,7 +320,7 @@ describe('Video Triage screen', () => {
     const mountWithoutWaiting = (errorMoveR: boolean) => {
       const store = createAppStore()
       store.dispatch(
-        settingsReceived({ ...DEFAULT_SETTINGS, videoTriage: { analyse: true, errorMoveR } })
+        settingsReceived({ ...DEFAULT_SETTINGS, videoTriage: { ...DEFAULT_SETTINGS.videoTriage, analyse: true, errorMoveR } })
       )
       render(
         <Provider store={store}>
@@ -463,7 +477,7 @@ describe('Video Triage screen', () => {
     press('videoTriage.volumeUp')
     expect(store.getState().player.volume).toBeCloseTo(0.6)
     press('videoTriage.volumeMin')
-    expect(store.getState().player.volume).toBeCloseTo(0.01)
+    expect(store.getState().player.volume).toBeCloseTo(0.001)
     press('videoTriage.speed2')
     expect(store.getState().player.speed).toBe(2.5)
     press('videoTriage.speedCtrl1')
@@ -497,10 +511,34 @@ describe('Video Triage screen', () => {
       'Plus',
       'F8',
       'PageUp',
-      'PageDown'
+      'PageDown',
+      'L'
     ]) {
       expect(chords, chord).toContain(chord)
     }
+  })
+
+  it('L runs the focus analysis with the remembered model and loads the groups as ranges', async () => {
+    handlers['focus:analyse'] = () => ({
+      ok: true,
+      data: { requestId: 'x', outcome: 'done', ranges: [[1000, 4000]] }
+    })
+    const store = await mount()
+    act(() => {
+      store.dispatch(
+        settingsReceived({
+          ...DEFAULT_SETTINGS,
+          videoTriage: { ...DEFAULT_SETTINGS.videoTriage, maloiPath: '/m/a.maloi' }
+        })
+      )
+    })
+    press('videoTriage.focusCut')
+    await waitFor(() => expect(store.getState().videoTriage.draft.ranges).toEqual([[1000, 4000]]))
+    expect(calls.find((c) => c.channel === 'focus:analyse')?.request).toMatchObject({
+      videoPath: '/in/v0.mp4',
+      maloiPath: '/m/a.maloi',
+      durationMs: 60_000
+    })
   })
 
   it('zoom chords: registered once, update the slice, and Ctrl+Plus never fires the plain Plus binding', async () => {

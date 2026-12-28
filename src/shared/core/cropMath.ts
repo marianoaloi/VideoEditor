@@ -209,8 +209,3 @@ export function horizontalDefaultRect(displayed: Size, selection: FloatRect | nu
   const h = Math.max(1, Math.min(H, Math.round((204 / 360) * W)))
   return { x: 0, y: Math.floor((H - h) / 2), w: W, h }
 }
-
-/** Quick-cut button caption `y1,y2,x1,x2` (G:831; matches the slice `[y1:y2, x1:x2]`). */
-export function cropLabel(crop: Rect): string {
-  return `${crop.y},${crop.y + crop.h},${crop.x},${crop.x + crop.w}`
-}

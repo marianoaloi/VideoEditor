@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { clampPan, panForZoomAbout, wheelZoom, type Box, type Pan } from '@shared/core/zoomMath'
 import { renderAdjusted, type AdjustParams } from '../CropDialog/previewCanvas'
+import { Canvas } from './ZoomCanvas.styled'
 
 /** Longest side of the adjusted offscreen copy; bigger pictures are drawn from a reduced copy. */
 const MAX_SIDE = 8192
@@ -19,6 +20,8 @@ export interface ZoomCanvasProps {
   rotation: number
   adjust: AdjustParams
   onView: (scale: number, pan: Pan) => void
+  /** Defaults to `grab` (drag-to-pan). */
+  cursor?: string
 }
 
 function useAdjustedSource(image: HTMLImageElement | null, natural: Box, adjust: AdjustParams) {
@@ -26,7 +29,10 @@ function useAdjustedSource(image: HTMLImageElement | null, natural: Box, adjust:
   return useMemo(() => {
     if (image === null) return null
     const reduce = Math.min(1, MAX_SIDE / Math.max(natural.width, natural.height, 1))
-    const canvas = renderAdjusted(image, natural.width * reduce, natural.height * reduce, { bright, contrast })
+    const canvas = renderAdjusted(image, natural.width * reduce, natural.height * reduce, {
+      bright,
+      contrast
+    })
     return canvas === null ? null : { canvas, reduce }
   }, [image, natural.width, natural.height, bright, contrast])
 }
@@ -51,7 +57,7 @@ function draw(
 }
 
 export default function ZoomCanvas(props: ZoomCanvasProps) {
-  const { image, natural, viewport, scale, pan, adjust, onView } = props
+  const { image, natural, viewport, scale, pan, adjust, onView, cursor = 'grab' } = props
   const ref = useRef<HTMLCanvasElement>(null)
   const latest = useRef(props)
   latest.current = props
@@ -82,12 +88,12 @@ export default function ZoomCanvas(props: ZoomCanvasProps) {
   }, [])
 
   return (
-    <canvas
+    <Canvas
       ref={ref}
       width={Math.max(1, Math.round(viewport.width))}
       height={Math.max(1, Math.round(viewport.height))}
       aria-label="Zoomed picture"
-      style={{ display: 'block', cursor: 'grab', touchAction: 'none' }}
+      style={{ cursor }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture?.(event.pointerId)
         drag.current = { x: event.clientX, y: event.clientY, pan }
@@ -95,7 +101,10 @@ export default function ZoomCanvas(props: ZoomCanvasProps) {
       onPointerMove={(event) => {
         const start = drag.current
         if (start === null) return
-        const next = { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y }
+        const next = {
+          x: start.pan.x + event.clientX - start.x,
+          y: start.pan.y + event.clientY - start.y
+        }
         onView(scale, clampPan(next, natural, scale, viewport))
       }}
       onPointerUp={() => {

@@ -98,17 +98,15 @@ describe('moveOrAdvance (checklist 18, 19, 25)', () => {
 })
 
 describe('edits (checklist 36-42)', () => {
-  it('applyCropResult writes the crop, remembers it and adds one quick-cut button per rectangle', async () => {
+  it('applyCropResult writes the crop and remembers it as lastCrop', async () => {
     const { store, calls } = setup({ 'media:imageEdit': () => edited })
     const crop = { x: 20, y: 10, w: 100, h: 50 }
     const result = { crop, bright: 0.2, contrast: null, transpose: null }
-    await store.dispatch(applyCropResult({ result }))
     await store.dispatch(applyCropResult({ result }))
     expect(calls[0]?.request).toMatchObject({ edit: { crop, bright: null, contrast: null, transpose: null } })
     const s = store.getState().imageTriage
     expect(s.items[0]?.version).toBe(77)
     expect(s.lastCrop?.crop).toEqual(crop)
-    expect(s.quickCrops.map((q) => q.label)).toEqual(['10,60,20,120'])
     expect(store.getState().notifications).toBeDefined()
   })
 

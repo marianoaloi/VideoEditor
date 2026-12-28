@@ -3,7 +3,7 @@
  *
  * Same session / cursor / LIFO decision stack as Video Triage (ADR-006: one undo rule), through
  * the shared `triageReducers` and `createTriageThunks`. History strips derive from the item
- * statuses (`left` / `right` / `folder`). ui-image adds the strip, zoom and quick-crop logic here.
+ * statuses (`left` / `right` / `folder`). ui-image adds the strip and zoom logic here.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { CropResult } from '@shared/domain/geometry'
@@ -16,13 +16,6 @@ import type { RootState } from '../../app/store'
 
 export type ImageTriageStatus = 'idle' | 'opening' | 'ready' | 'error'
 
-/** A quick-crop button (LEG §3.2 F16): re-applies a stored crop with one click. */
-export interface QuickCrop {
-  id: string
-  label: string
-  crop: CropResult
-}
-
 export interface ImageTriageState extends TriageCoreState {
   status: ImageTriageStatus
   error: SerializedError | null
@@ -32,7 +25,6 @@ export interface ImageTriageState extends TriageCoreState {
   /** Editable destination names (initialised from `settings.imageTriage.leftDir/rightDir`). */
   leftName: string
   rightName: string
-  quickCrops: QuickCrop[]
   /** The last accepted crop, for Ctrl+Shift+F ("apply to the next image"). */
   lastCrop: CropResult | null
   /** Auto-advance timer (key S). */
@@ -49,7 +41,6 @@ const initialState: ImageTriageState = {
   noMove: false,
   leftName: 'L',
   rightName: 'R',
-  quickCrops: [],
   lastCrop: null,
   timer: { running: false, intervalMs: 1000, action: '' },
   seeded: false
@@ -70,10 +61,6 @@ const imageTriageSlice = createSlice({
       if (action.payload.left !== undefined) state.leftName = action.payload.left
       if (action.payload.right !== undefined) state.rightName = action.payload.right
     },
-    /** Deduplicated by label (same rectangle, same button). */
-    quickCropAdded(state, action: PayloadAction<QuickCrop>) {
-      if (!state.quickCrops.some((q) => q.id === action.payload.id)) state.quickCrops.push(action.payload)
-    },
     settingsSeeded(
       state,
       action: PayloadAction<{ left: string; right: string; intervalMs: number }>
@@ -86,9 +73,6 @@ const imageTriageSlice = createSlice({
     },
     recursiveSet(state, action: PayloadAction<boolean>) {
       state.recursive = action.payload
-    },
-    quickCropRemoved(state, action: PayloadAction<string>) {
-      state.quickCrops = state.quickCrops.filter((q) => q.id !== action.payload)
     },
     lastCropSet(state, action: PayloadAction<CropResult | null>) {
       state.lastCrop = action.payload
@@ -134,10 +118,8 @@ export const {
   scanProgressed,
   noMoveSet,
   destinationNamesSet,
-  quickCropAdded,
   settingsSeeded,
   recursiveSet,
-  quickCropRemoved,
   lastCropSet,
   timerChanged
 } = imageTriageSlice.actions

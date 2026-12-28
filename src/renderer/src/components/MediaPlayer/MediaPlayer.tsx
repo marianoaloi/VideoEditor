@@ -14,6 +14,7 @@ import { NO_PAN, clampZoom, dragPan, formatZoom, zoomTransform } from '@shared/c
 import { toMediaUrl, toTranscodeUrl } from '@shared/ipc/mediaUrl'
 import { planTranscodeSeek, toElementSec, toOriginalMs } from './timeline'
 import { describePlaybackFailure, playbackMessage } from './playbackLog'
+import { VideoEl, ZoomBadge, ZoomBox } from './MediaPlayer.styled'
 import type { MediaPlayerProps, PlayerMode } from './types'
 
 /** Position reports while playing, about 15 per second. */
@@ -38,19 +39,6 @@ function bufferedEndSec(video: HTMLVideoElement): number {
   const ranges = video.buffered
   return ranges.length > 0 ? ranges.end(ranges.length - 1) : 0
 }
-
-const BADGE_STYLE = {
-  position: 'absolute',
-  top: 6,
-  right: 6,
-  padding: '1px 6px',
-  borderRadius: 4,
-  fontSize: 12,
-  lineHeight: '18px',
-  color: '#fff',
-  background: 'rgba(0, 0, 0, 0.55)',
-  pointerEvents: 'none'
-} as const
 
 export function MediaPlayer(props: MediaPlayerProps) {
   const { path, info, speed, volume, muted, forceTranscode = false, label, ref } = props
@@ -274,17 +262,10 @@ export function MediaPlayer(props: MediaPlayerProps) {
   }
 
   return (
-    <div
+    <ZoomBox
       ref={boxRef}
       data-testid="player-zoom-box"
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-        background: '#000',
-        cursor: zoomed ? (dragRef.current === null ? 'grab' : 'grabbing') : undefined
-      }}
+      style={{ cursor: zoomed ? (dragRef.current === null ? 'grab' : 'grabbing') : undefined }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
@@ -293,20 +274,13 @@ export function MediaPlayer(props: MediaPlayerProps) {
         if (dragRef.current !== null) event.stopPropagation()
       }}
     >
-    <video
+    <VideoEl
       ref={videoRef}
       src={source?.url}
       aria-label={label ?? 'Video player'}
       preload="auto"
       playsInline
-      style={{
-        width: '100%',
-        height: '100%',
-        objectFit: 'contain',
-        background: '#000',
-        transformOrigin: '50% 50%',
-        transform: zoomed ? zoomTransform(zoom, pan) : undefined
-      }}
+      style={{ transform: zoomed ? zoomTransform(zoom, pan) : undefined }}
       onLoadedMetadata={handleLoadedMetadata}
       onDurationChange={reportDuration}
       onTimeUpdate={emitPosition}
@@ -323,11 +297,11 @@ export function MediaPlayer(props: MediaPlayerProps) {
       onError={handleError}
     />
     {zoomed && (
-      <span data-testid="zoom-badge" aria-label="Zoom" style={BADGE_STYLE}>
+      <ZoomBadge data-testid="zoom-badge" aria-label="Zoom">
         {formatZoom(zoom)}
-      </span>
+      </ZoomBadge>
     )}
-    </div>
+    </ZoomBox>
   )
 }
 

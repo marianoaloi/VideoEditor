@@ -1,11 +1,7 @@
 import { useState } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import IconButton from '@mui/material/IconButton'
-import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import Typography from '@mui/material/Typography'
 import CloseIcon from '@mui/icons-material/Close'
 import { ProcessingMode, type Range } from '@shared/domain/job'
 import { formatMillis } from '@shared/core/timeFormat'
@@ -13,6 +9,19 @@ import { totalSelectedMs } from '@shared/core/rangeEditor'
 import { parsePartsText } from '@shared/core/splitRanges'
 import { TimeCell } from './TimeCell'
 import { isWholeVideo, rowBounds, rowLengthMs, selectionColor } from './timeRangesMath'
+import {
+  DurationButton,
+  EmptyRangesMessage,
+  ModeRow,
+  RangeRowBox,
+  RangesList,
+  RemoveButton,
+  RootBox,
+  RowIndex,
+  SelectedDuration,
+  SplitFieldBox,
+  SplitTextField
+} from './TimeRanges.styled'
 import type { TimeRangesProps } from './types'
 
 interface RowProps {
@@ -35,24 +44,16 @@ function RangeRow({ range, index, durationMs, selected, ...handlers }: RowProps)
     if (start !== null && end !== null && start < end) handlers.onChange(index, [start, end])
   }
   return (
-    <Box
+    <RangeRowBox
       role="listitem"
       aria-label={`Range ${index + 1}`}
       aria-current={selected ? 'true' : undefined}
       onClick={() => handlers.onSelect(selected ? null : index)}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
-        px: 0.5,
-        borderRadius: 0.5,
-        bgcolor: selected ? 'action.selected' : 'transparent',
-        '&:hover': { bgcolor: 'action.hover' }
-      }}
+      $selected={selected}
     >
-      <Typography variant="caption" sx={{ width: 20, color: 'text.secondary' }}>
+      <RowIndex variant="caption">
         {index + 1}
-      </Typography>
+      </RowIndex>
       <TimeCell
         label={`Start of range ${index + 1}`}
         valueMs={startMs}
@@ -61,7 +62,7 @@ function RangeRow({ range, index, durationMs, selected, ...handlers }: RowProps)
           editable ? (value) => edit(value, endMs) : undefined
         }
       />
-      <Typography
+      <DurationButton
         component="button"
         type="button"
         aria-label={`Duration of range ${index + 1}`}
@@ -69,18 +70,9 @@ function RangeRow({ range, index, durationMs, selected, ...handlers }: RowProps)
           event.stopPropagation()
           handlers.onSeek?.(startMs)
         }}
-        sx={{
-          all: 'unset',
-          cursor: 'pointer',
-          width: 84,
-          fontFamily: 'monospace',
-          fontStyle: 'italic',
-          fontSize: 12,
-          color: 'error.main'
-        }}
       >
         {whole ? 'whole video' : formatMillis(rowLengthMs(range, durationMs), { millis: true })}
-      </Typography>
+      </DurationButton>
       <TimeCell
         label={`End of range ${index + 1}`}
         valueMs={endMs}
@@ -89,18 +81,17 @@ function RangeRow({ range, index, durationMs, selected, ...handlers }: RowProps)
           editable ? (value) => edit(startMs, value) : undefined
         }
       />
-      <IconButton
+      <RemoveButton
         size="small"
         aria-label={`Remove range ${index + 1}`}
         onClick={(event) => {
           event.stopPropagation()
           handlers.onRemove(index)
         }}
-        sx={{ bgcolor: 'error.main', color: 'error.contrastText', borderRadius: 0.5, p: 0.25 }}
       >
         <CloseIcon fontSize="inherit" />
-      </IconButton>
-    </Box>
+      </RemoveButton>
+    </RangeRowBox>
   )
 }
 
@@ -111,8 +102,8 @@ function SplitField({ onSplit }: { onSplit: (parts: number) => void }) {
     if (parts !== null) onSplit(parts)
   }
   return (
-    <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-      <TextField
+    <SplitFieldBox>
+      <SplitTextField
         size="small"
         label="Split into"
         value={text}
@@ -122,12 +113,11 @@ function SplitField({ onSplit }: { onSplit: (parts: number) => void }) {
           if (event.key === 'Enter') submit()
         }}
         slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': 'Split into parts' } }}
-        sx={{ width: 110 }}
       />
       <Button size="small" variant="outlined" disabled={parts === null || parts < 1} onClick={submit}>
         Split
       </Button>
-    </Box>
+    </SplitFieldBox>
   )
 }
 
@@ -136,8 +126,8 @@ export function TimeRanges(props: TimeRangesProps) {
   const { ranges, durationMs, mode, selectedIndex, thresholds } = props
   const total = totalSelectedMs(ranges, durationMs)
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+    <RootBox>
+      <ModeRow>
         <ToggleButtonGroup
           exclusive
           size="small"
@@ -152,20 +142,16 @@ export function TimeRanges(props: TimeRangesProps) {
           <ToggleButton value={ProcessingMode.cut}>Cut</ToggleButton>
           <ToggleButton value={ProcessingMode.concat}>Concat</ToggleButton>
         </ToggleButtonGroup>
-        <Typography
-          variant="body2"
-          aria-label="Selected duration"
-          sx={{ fontFamily: 'monospace', color: `${selectionColor(total, thresholds)}.main` }}
-        >
+        <SelectedDuration variant="body2" aria-label="Selected duration" $color={selectionColor(total, thresholds)}>
           {formatMillis(total)}
-        </Typography>
+        </SelectedDuration>
         {props.onSplit !== undefined && <SplitField onSplit={props.onSplit} />}
-      </Box>
-      <Box role="list" aria-label="Ranges" sx={{ overflowY: 'auto', minHeight: 0 }}>
+      </ModeRow>
+      <RangesList role="list" aria-label="Ranges">
         {ranges.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+          <EmptyRangesMessage variant="body2" color="text.secondary">
             No ranges yet. Press X to start one and X again to end it.
-          </Typography>
+          </EmptyRangesMessage>
         )}
         {ranges.map((range, index) => (
           <RangeRow
@@ -180,8 +166,8 @@ export function TimeRanges(props: TimeRangesProps) {
             onChange={props.onChange}
           />
         ))}
-      </Box>
-    </Box>
+      </RangesList>
+    </RootBox>
   )
 }
 

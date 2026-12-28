@@ -6,6 +6,7 @@
  */
 import { jobEventReceived } from '../features/jobs/jobsSlice'
 import { progressReceived } from '../features/duplicates/duplicatesSlice'
+import { audioProgressReceived } from '../features/soundCutter/soundCutterSlice'
 import { scanProgressed as imageScanProgressed } from '../features/imageTriage/imageTriageSlice'
 import { settingsReceived } from '../features/settings/settingsSlice'
 import { scanProgressed as videoScanProgressed } from '../features/videoTriage/videoTriageSlice'
@@ -23,6 +24,9 @@ export function subscribeAppEvents(dispatch: AppDispatch): () => void {
     }),
     onEvent('hashing:progress', (progress) => {
       dispatch(progressReceived(progress))
+    }),
+    onEvent('audio:progress', (progress) => {
+      dispatch(audioProgressReceived(progress))
     }),
     onEvent('session:scanProgress', (progress) => {
       if (progress.requestId === 'videoTriage') dispatch(videoScanProgressed(progress))

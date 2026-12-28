@@ -17,6 +17,8 @@ import { transcodeResponse } from './transcode'
 
 export interface MediaRequestDeps {
   readonly allowlist: MediaAllowlist
+  /** User-approved paths (dialog results, dropped items) — not just open session roots. */
+  readonly approvals?: MediaAllowlist
   readonly ffmpegConfig: () => FfmpegToolsConfig
 }
 
@@ -72,7 +74,8 @@ export function createMediaRequestHandler(
     try {
       const parsed = parseMediaUrl(request.url)
       if (parsed === null) return textResponse(400, 'Malformed media URL')
-      const real = await resolveAllowedPath(deps.allowlist, parsed.path)
+      const lists = deps.approvals ? [deps.allowlist, deps.approvals] : deps.allowlist
+      const real = await resolveAllowedPath(lists, parsed.path)
       if (parsed.kind === 'file') return await fileResponse(request, real)
       const ffmpeg = requireTool('ffmpeg', deps.ffmpegConfig())
       return transcodeResponse(ffmpeg.path, real, parsed.startSec, request.signal)

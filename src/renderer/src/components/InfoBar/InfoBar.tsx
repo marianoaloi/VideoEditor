@@ -9,7 +9,6 @@
  */
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import {
@@ -27,6 +26,7 @@ import {
 } from '@shared/core/triageInfo'
 import { formatMillis } from '@shared/core/timeFormat'
 import type { JobDraftOverrides } from '../../app/draft'
+import { FieldCellBox, InfoBarRoot, InfoCell, SelectionCell } from './InfoBar.styled'
 import type { InfoBarProps, InfoColor, InfoFieldId } from './types'
 
 const COLORS: Readonly<Record<InfoColor, string>> = {
@@ -87,18 +87,11 @@ function FieldCell({ field, onCommit }: FieldCellProps) {
   }
 
   return (
-    <Box
+    <FieldCellBox
       data-testid={`info-${field.id}`}
       data-color={field.color}
-      sx={{
-        minWidth: 92,
-        px: 1,
-        py: 0.5,
-        borderRadius: 1,
-        borderLeft: 4,
-        borderColor: swatch,
-        bgcolor: field.overridden ? 'action.selected' : 'transparent'
-      }}
+      $swatch={swatch}
+      $overridden={field.overridden}
     >
       {field.editable ? (
         <TextField
@@ -123,7 +116,7 @@ function FieldCell({ field, onCommit }: FieldCellProps) {
           </Typography>
         </>
       )}
-    </Box>
+    </FieldCellBox>
   )
 }
 
@@ -162,43 +155,35 @@ export function InfoBar(props: InfoBarProps) {
   }
 
   return (
-    <Box
-      role="group"
-      aria-label="Media information"
-      sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'flex-start' }}
-    >
+    <InfoBarRoot role="group" aria-label="Media information">
       {fields.map((field) => (
         <FieldCell key={field.id} field={field} onCommit={onOverridesChange} />
       ))}
-      <Box data-testid="info-position" sx={{ minWidth: 92, px: 1, py: 0.5 }}>
+      <InfoCell data-testid="info-position">
         <Typography variant="caption" color="text.secondary" component="div">
           Position
         </Typography>
         <Typography variant="body2" component="div">
           {formatMillis(positionMs)}
         </Typography>
-      </Box>
-      <Box
-        data-testid="info-selection"
-        data-color={summary.color}
-        sx={{ minWidth: 120, px: 1, py: 0.5, borderLeft: 4, borderColor: COLORS[summary.color] }}
-      >
+      </InfoCell>
+      <SelectionCell data-testid="info-selection" data-color={summary.color} $color={COLORS[summary.color]}>
         <Typography variant="caption" color="text.secondary" component="div">
           Selection
         </Typography>
         <Typography variant="body2" component="div">
           {summary.text}
         </Typography>
-      </Box>
-      <Box data-testid="info-estimate" sx={{ minWidth: 92, px: 1, py: 0.5 }}>
+      </SelectionCell>
+      <InfoCell data-testid="info-estimate">
         <Typography variant="caption" color="text.secondary" component="div">
           Estimated size
         </Typography>
         <Typography variant="body2" component="div">
           {summary.estimate ?? '—'}
         </Typography>
-      </Box>
-    </Box>
+      </InfoCell>
+    </InfoBarRoot>
   )
 }
 

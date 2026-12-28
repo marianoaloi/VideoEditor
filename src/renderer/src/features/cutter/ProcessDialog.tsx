@@ -1,6 +1,4 @@
 import { useEffect, useRef } from 'react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import Dialog from '@mui/material/Dialog'
@@ -26,6 +24,7 @@ import {
   processClosed,
   processFinished
 } from './cutterSlice'
+import { JobLogWrap, LogPre, OptionsRow, PlanBox, PlanList, RangesWarning } from './ProcessDialog.styled'
 
 interface ProcessDialogProps {
   /** Called after the dialog closed because the job finished with "Close when done" on. */
@@ -113,21 +112,19 @@ export function ProcessDialog({ onFinished }: ProcessDialogProps) {
       <DialogContent>
         <OptionsGrid hookEnabled={hookEnabled} disabled={running} />
         {draft.ranges.length === 0 && (
-          <Alert severity="info" sx={{ my: 1 }}>
-            Add at least one range (X) before processing.
-          </Alert>
+          <RangesWarning severity="info">Add at least one range (X) before processing.</RangesWarning>
         )}
-        <Box aria-label="Plan" sx={{ my: 1 }}>
+        <PlanBox aria-label="Plan">
           <Typography variant="subtitle2">
             {concat ? 'Concat: one output' : `Cut: ${names.length} output(s)`}
             {enqueue.deleteOriginal === true ? ', original goes to the trash afterwards' : ''}
           </Typography>
-          <Box component="ul" sx={{ m: 0, pl: 3, fontFamily: 'monospace', fontSize: 13 }}>
+          <PlanList component="ul">
             {names.map((name) => (
               <li key={name}>{name}</li>
             ))}
-          </Box>
-        </Box>
+          </PlanList>
+        </PlanBox>
         {job !== undefined && <JobLog />}
       </DialogContent>
       <DialogActions>
@@ -158,7 +155,7 @@ function OptionsGrid({ hookEnabled, disabled }: { hookEnabled: boolean; disabled
     />
   )
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
+    <OptionsRow>
       {box('Close when done', closeWhenDone, (v) => dispatch(closeWhenDoneSet(v)))}
       {box('Same size', enqueue.sameSize === true, (v) =>
         dispatch(enqueueOptionsChanged({ sameSize: v }))
@@ -176,7 +173,7 @@ function OptionsGrid({ hookEnabled, disabled }: { hookEnabled: boolean; disabled
         box('Upload (hook uploadOutputs)', enqueue.upload === true, (v) =>
           dispatch(enqueueOptionsChanged({ upload: v }))
         )}
-    </Box>
+    </OptionsRow>
   )
 }
 
@@ -193,7 +190,7 @@ function JobLog() {
 
   if (job === undefined) return null
   return (
-    <Box sx={{ mt: 1 }}>
+    <JobLogWrap>
       <LinearProgress
         variant="determinate"
         value={Math.round(job.progress * 100)}
@@ -203,7 +200,7 @@ function JobLog() {
         {job.status}
         {job.error === null ? '' : `: ${job.error.message}`}
       </Typography>
-      <Box
+      <LogPre
         component="pre"
         ref={logRef}
         aria-label="Job log"
@@ -211,14 +208,13 @@ function JobLog() {
           const el = event.currentTarget
           stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8
         }}
-        sx={{ m: 0, mt: 0.5, p: 1, height: 200, overflow: 'auto', fontSize: 12, bgcolor: 'action.hover' }}
       >
         {job.logTail.join('\n')}
-      </Box>
+      </LogPre>
       {job.status === 'error' && job.logPath !== null && (
         <Typography variant="caption">Full log: {job.logPath}</Typography>
       )}
-    </Box>
+    </JobLogWrap>
   )
 }
 

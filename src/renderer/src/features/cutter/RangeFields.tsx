@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
-import TextField from '@mui/material/TextField'
-import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
 import { formatMillis, parseTimeInput } from '@shared/core/timeFormat'
+import { PendingLength, Row, TimeTextField } from './RangeFields.styled'
 
 interface TimeFieldProps {
   label: string
@@ -22,7 +20,7 @@ function TimeField({ label, valueMs, onCommit }: TimeFieldProps) {
     setDraft(null)
   }
   return (
-    <TextField
+    <TimeTextField
       size="small"
       label={label}
       value={shown}
@@ -35,7 +33,6 @@ function TimeField({ label, valueMs, onCommit }: TimeFieldProps) {
         if (event.key === 'Escape') setDraft(null)
       }}
       slotProps={{ htmlInput: { 'aria-label': label, size: 12, style: { fontFamily: 'monospace' } } }}
-      sx={{ width: 150 }}
     />
   )
 }
@@ -57,7 +54,7 @@ interface RangeFieldsProps {
 export function RangeFields(props: RangeFieldsProps) {
   const pending = props.pendingStartMs !== null
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+    <Row>
       <TimeField
         label="Start"
         valueMs={pending ? props.pendingStartMs : props.positionMs}
@@ -71,13 +68,9 @@ export function RangeFields(props: RangeFieldsProps) {
       <IconButton aria-label="Mark (X)" title="Mark start / end (X)" onClick={props.onMark}>
         <AddIcon />
       </IconButton>
-      <Typography
-        variant="body2"
-        aria-label="Pending length"
-        sx={{ fontFamily: 'monospace', minWidth: 90 }}
-      >
+      <PendingLength variant="body2" aria-label="Pending length">
         {props.pendingLengthMs === null ? '' : formatMillis(props.pendingLengthMs)}
-      </Typography>
-    </Box>
+      </PendingLength>
+    </Row>
   )
 }

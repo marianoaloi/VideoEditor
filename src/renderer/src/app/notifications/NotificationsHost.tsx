@@ -2,13 +2,12 @@
 import { useState } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
-import Alert from '@mui/material/Alert'
-import AlertTitle from '@mui/material/AlertTitle'
 import IconButton from '@mui/material/IconButton'
 import Snackbar from '@mui/material/Snackbar'
 import Tooltip from '@mui/material/Tooltip'
 import { useAppDispatch, useAppSelector } from '../hooks'
 import LogDialog from './LogDialog'
+import { NotificationAlert, NotificationAlertTitle } from './NotificationsHost.styled'
 import { notificationDismissed } from './notificationsSlice'
 
 export default function NotificationsHost() {
@@ -34,10 +33,9 @@ export default function NotificationsHost() {
         autoHideDuration={logOpen ? null : current.autoHideMs}
         onClose={dismiss}
       >
-        <Alert
+        <NotificationAlert
           severity={current.severity}
           variant="filled"
-          sx={{ maxWidth: 560 }}
           action={
             <>
               {current.log !== null && (
@@ -62,12 +60,12 @@ export default function NotificationsHost() {
             current.message
           ) : (
             <>
-              <AlertTitle sx={{ mb: 0 }}>{current.message}</AlertTitle>
+              <NotificationAlertTitle>{current.message}</NotificationAlertTitle>
               {current.detail}
             </>
           )}
           {remaining > 0 ? ` (+${String(remaining)} more)` : ''}
-        </Alert>
+        </NotificationAlert>
       </Snackbar>
       {current.log !== null && (
         <LogDialog

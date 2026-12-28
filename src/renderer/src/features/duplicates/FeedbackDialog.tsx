@@ -7,6 +7,7 @@ import DialogTitle from '@mui/material/DialogTitle'
 import { useEffect } from 'react'
 import { useAppDispatch } from '../../app/hooks'
 import { modalClosed, modalOpened } from '../../app/keymap/keymapSlice'
+import { FeedbackPre } from './FeedbackDialog.styled'
 
 export interface FeedbackDialogProps {
   open: boolean
@@ -33,9 +34,9 @@ export default function FeedbackDialog(props: FeedbackDialogProps) {
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{unreadable ? 'Unreadable files' : 'Screen data'}</DialogTitle>
       <DialogContent>
-        <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }} data-testid="feedback-text">
+        <FeedbackPre data-testid="feedback-text">
           {text === '' ? 'Nothing to report.' : text}
-        </pre>
+        </FeedbackPre>
       </DialogContent>
       <DialogActions>
         {unreadable ? (

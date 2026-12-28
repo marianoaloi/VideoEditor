@@ -6,8 +6,11 @@ import {
   mainStripItems,
   needsConvertedPreview,
   planImageEdit,
+  slideDeltas,
+  slideDurationMs,
   statusParts,
   stepInterval,
+  type TileRect,
   validateDestinationName,
   wheelDirection
 } from './logic'
@@ -32,11 +35,11 @@ describe('timer (TV-20..24, checklist 47)', () => {
     expect(run(1000, [1, 1, 1])).toEqual([1100, 1200, 1300])
   })
   it('TV-22 sixteen steps down', () => {
-    expect(run(1000, Array(16).fill(-1))).toEqual([900, 800, 700, 600, 500, 400, 300, 200, 190, 180, 170, 160, 150, 140, 130, 120])
+    expect(run(1000, Array(16).fill(-1))).toEqual([900, 800, 700, 600, 500, 490, 480, 470, 460, 450, 440, 430, 420, 410, 400, 390])
   })
   it('TV-23 asymmetric boundary', () => {
     expect(stepInterval(200, 1)).toBe(210)
-    expect(run(290, [1, 1])).toEqual([300, 400])
+    expect(run(500, [1, 1])).toEqual([510, 610])
   })
   it('TV-24 floor 100, and a 60000 ms cap', () => {
     expect(stepInterval(100, -1)).toBe(100)
@@ -81,6 +84,48 @@ describe('strips (TV-13, TV-15, checklist 11-12)', () => {
     const list = [item(0), item(1), item(2, 'left'), item(3), item(4), item(5)]
     expect(mainStripItems(list, 0, 4).map((i) => i.id)).toEqual(['i0', 'i1', 'i3', 'i4'])
     expect(mainStripItems(list, 6, 5)).toEqual([])
+  })
+})
+
+describe('auto-advance slide (FLIP)', () => {
+  function rect(left: number, width = 100): TileRect {
+    return { left, width }
+  }
+
+  it('slides a surviving tile from its previous slot to its new one', () => {
+    const prev = new Map([
+      ['i1', rect(100)],
+      ['i2', rect(200)]
+    ])
+    const next = new Map([
+      ['i1', rect(0)],
+      ['i2', rect(100)]
+    ])
+    const deltas = slideDeltas(['i1', 'i2'], prev, next, 500)
+    expect(deltas.get('i1')).toBe(100)
+    expect(deltas.get('i2')).toBe(100)
+  })
+
+  it('slides a newly entered tile in from the strip\'s right edge', () => {
+    const prev = new Map([['i1', rect(0)]])
+    const next = new Map([
+      ['i1', rect(0)],
+      ['i2', rect(400)]
+    ])
+    const deltas = slideDeltas(['i1', 'i2'], prev, next, 500)
+    expect(deltas.has('i1')).toBe(false) // did not move: no entry needed
+    expect(deltas.get('i2')).toBe(100) // 500 (container right) - 400 (its new left)
+  })
+
+  it('omits a tile that did not move at all', () => {
+    const rects = new Map([['i1', rect(0)]])
+    expect(slideDeltas(['i1'], rects, rects, 500).has('i1')).toBe(false)
+  })
+
+  it('clamps the slide duration between 150ms and 450ms', () => {
+    expect(slideDurationMs(50)).toBe(150)
+    expect(slideDurationMs(300)).toBe(300)
+    expect(slideDurationMs(60000)).toBe(450)
   })
 })
 

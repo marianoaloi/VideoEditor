@@ -43,8 +43,12 @@ import RangeSlider from '../../components/RangeSlider/RangeSlider'
 import TimeRanges from '../../components/TimeRanges/TimeRanges'
 import ZoomViewer from '../../components/ZoomViewer'
 import { updateSettings } from '../settings/settingsSlice'
-import TriageToolbar, { type MenuEntry } from './TriageToolbar'
+import TriageToolbar from './TriageToolbar'
+import FocusProgress from './FocusProgress'
+import { buildTriageMenus } from './triageMenuEntries'
+import { useFocusCut } from './useFocusCut'
 import { useFrameDialogs } from './useFrameDialogs'
+import { AnalysisOffLabel, PlayerArea, Root } from './VideoTriageScreen.styled'
 import { useVideoTriageKeys, type TriageKeyActions } from './useVideoTriageKeys'
 import {
   activateItem,
@@ -101,6 +105,11 @@ export default function VideoTriageScreen() {
   const seek = useCallback((ms: number) => playerRef.current?.seekToMs(ms), [])
   const pause = useCallback(() => playerRef.current?.pause(), [])
   const frames = useFrameDialogs(pause)
+  const focus = useFocusCut({
+    item: item === null ? null : { id: item.id, path: item.path },
+    durationMs,
+    maloiPath: settings.videoTriage.maloiPath
+  })
 
   // ---- per-item lifecycle ---------------------------------------------------------------
   const itemId = item?.id ?? null
@@ -224,7 +233,10 @@ export default function VideoTriageScreen() {
     },
     zoomIn: zoom.zoomIn,
     zoomOut: zoom.zoomOut,
-    zoomReset: zoom.zoomReset
+    zoomReset: zoom.zoomReset,
+    toggleInfo: () => dispatch(flagsChanged({ infoVisible: !vt.flags.infoVisible })),
+    focusCut: () => void focus.start(),
+    quickFocusFind: () => void focus.quickFind()
   }
   useVideoTriageKeys(actions)
 
@@ -267,82 +279,66 @@ export default function VideoTriageScreen() {
     void dispatch(updateSettings(patch))
   }
 
-  const entries = useMemo(() => {
-    const file: MenuEntry[] = [
-      { label: 'Open folder…', onClick: () => void openFolder() },
-      { label: 'Save time', onClick: () => void dispatch(saveTime()), disabled: item === null },
-      { label: 'Restart video', onClick: actions.restart, disabled: item === null },
-      { label: 'Open the Cutter', onClick: () => dispatch(workspaceActivated('cutter')) }
-    ]
-    const options: MenuEntry[] = [
-      {
-        label: 'Open recursive',
-        checked: vt.flags.recursive,
-        onClick: () => dispatch(flagsChanged({ recursive: !vt.flags.recursive }))
-      },
-      {
-        label: 'Analyse video',
-        checked: analyse,
-        onClick: () => patchSettings({ videoTriage: { analyse: !analyse } })
-      },
-      {
-        label: 'Error move R',
-        checked: settings.videoTriage.errorMoveR,
-        onClick: () =>
-          patchSettings({ videoTriage: { errorMoveR: !settings.videoTriage.errorMoveR } })
-      },
-      {
-        label: 'Stay on top',
-        checked: settings.player.stayOnTop,
-        onClick: () => {
-          const value = !settings.player.stayOnTop
-          patchSettings({ player: { stayOnTop: value } })
-          void call('app:setAlwaysOnTop', { value })
+  const entries = useMemo(
+    () =>
+      buildTriageMenus({
+        hasItem: item !== null,
+        focusRunning: focus.running,
+        flags: vt.flags,
+        settings,
+        actions: {
+          openFolder: () => void openFolder(),
+          saveTime: () => void dispatch(saveTime()),
+          restart: actions.restart,
+          openCutter: () => dispatch(workspaceActivated('cutter')),
+          focusCut: () => void focus.start(),
+          quickFocusFind: () => void focus.quickFind(),
+          chooseModel: () => void focus.chooseModel(),
+          setFlags: (patch) => dispatch(flagsChanged(patch)),
+          patchSettings,
+          setAlwaysOnTop: (value) => void call('app:setAlwaysOnTop', { value }),
+          zoom: () => void frames.startZoom(),
+          openDuplicates: () => dispatch(workspaceActivated('duplicates'))
         }
-      },
-      {
-        label: 'Scrub on hover',
-        checked: vt.flags.scrubOnHover,
-        onClick: () => dispatch(flagsChanged({ scrubOnHover: !vt.flags.scrubOnHover }))
-      },
-      { label: 'Zoom', onClick: () => void frames.startZoom(), disabled: item === null }
-    ]
-    const interfaces: MenuEntry[] = [
-      {
-        label: 'Enable thumbs',
-        checked: settings.thumbs.enabled,
-        onClick: () => patchSettings({ thumbs: { enabled: !settings.thumbs.enabled } })
-      },
-      {
-        label: 'Duplicates (MD5 analysis)',
-        onClick: () => dispatch(workspaceActivated('duplicates'))
-      }
-    ]
-    return { file, options, interfaces }
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vt.flags, analyse, settings, item, vt.sessionId])
+    [
+      vt.flags,
+      settings,
+      item,
+      vt.sessionId,
+      focus.running,
+      focus.start,
+      focus.quickFind,
+      focus.chooseModel
+    ]
+  )
 
   const counts = countByStatus(vt)
 
   return (
-    <Box
-      sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, minHeight: '100%' }}
+    <Root
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <Typography variant="h6" component="h1">
-        Video Triage
-      </Typography>
-      <TriageToolbar
-        {...entries}
-        convert={vt.draft.convert}
-        onConvert={(value) => dispatch(convertToggled(value))}
-        forceTranscode={vt.forceTranscode}
-        onForceTranscode={() => dispatch(forceTranscodeToggled())}
-        onExecute={() => void dispatch(executeCustomFolder(settings.folders.custom))}
-        onFind={find}
-        findError={findError}
-      />
+      {vt.flags.infoVisible && (
+        <>
+          <Typography variant="h6" component="h1">
+            Video Triage
+          </Typography>
+          <TriageToolbar
+            {...entries}
+            convert={vt.draft.convert}
+            onConvert={(value) => dispatch(convertToggled(value))}
+            forceTranscode={vt.forceTranscode}
+            onForceTranscode={() => dispatch(forceTranscodeToggled())}
+            onExecute={() => void dispatch(executeCustomFolder(settings.folders.custom))}
+            onFind={find}
+            findError={findError}
+          />
+        </>
+      )}
+      {focus.progress !== null && <FocusProgress progress={focus.progress} onCancel={focus.cancel} />}
       {vt.status === 'opening' && <LinearProgress aria-label="Scanning" />}
       {vt.status === 'idle' && (
         <Button variant="contained" onClick={() => void openFolder()}>
@@ -355,10 +351,10 @@ export default function VideoTriageScreen() {
           <Typography variant="body2" noWrap title={item.path} data-testid="item-label">
             {itemLabel(item, vt.items.length, vt.cursor)}
           </Typography>
-          <Box
+          <PlayerArea
             data-testid="player-area"
             onMouseMove={onScrub}
-            sx={{ height: '45vh', minHeight: 200, bgcolor: '#000' }}
+            $infoVisible={vt.flags.infoVisible}
           >
             {analyse ? (
               <MediaPlayer
@@ -386,9 +382,9 @@ export default function VideoTriageScreen() {
                 onPanChange={zoom.onPanChange}
               />
             ) : (
-              <Typography sx={{ p: 2, color: '#ccc' }}>Video analysis is off</Typography>
+              <AnalysisOffLabel>Video analysis is off</AnalysisOffLabel>
             )}
-          </Box>
+          </PlayerArea>
           <Box onWheel={onWheel}>
             <RangeSlider
               durationMs={maxMs}
@@ -434,17 +430,19 @@ export default function VideoTriageScreen() {
             }}
             thresholds={settings.thresholds.selection}
           />
-          <InfoBar
-            key={item.id}
-            info={analyse ? info : null}
-            fileSizeBytes={item.sizeBytes}
-            positionMs={player.positionMs}
-            selectedMs={selectionMs(handles)}
-            thresholds={settings.thresholds}
-            overrides={vt.draft.overrides}
-            onOverridesChange={(patch) => dispatch(overridesPatched(patch))}
-            error={probeError}
-          />
+          {vt.flags.infoVisible && (
+            <InfoBar
+              key={item.id}
+              info={analyse ? info : null}
+              fileSizeBytes={item.sizeBytes}
+              positionMs={player.positionMs}
+              selectedMs={selectionMs(handles)}
+              thresholds={settings.thresholds}
+              overrides={vt.draft.overrides}
+              onOverridesChange={(patch) => dispatch(overridesPatched(patch))}
+              error={probeError}
+            />
+          )}
           <Typography
             variant="caption"
             onWheel={(event) =>
@@ -493,6 +491,6 @@ export default function VideoTriageScreen() {
           onClose={frames.closeZoom}
         />
       )}
-    </Box>
+    </Root>
   )
 }

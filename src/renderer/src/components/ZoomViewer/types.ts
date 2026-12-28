@@ -13,4 +13,8 @@ export interface ZoomViewerProps {
   title?: string
   /** Escape or a click outside. */
   onClose: () => void
+  /** Initial zoom on open: '100' (default) or 'fit' to show the whole picture. */
+  initialZoom?: 'actual' | 'fit'
+  /** When set, `A`/Left and `F`/Right decide the triage move without leaving the viewer. */
+  onDecide?: (side: 'left' | 'right') => void
 }

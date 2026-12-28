@@ -1,8 +1,11 @@
 {
   "name": "videoeditor",
   "productName": "VideoEditor",
-  "author": {"name": "Mariano Aloi","email": "mariano@aloi.com.br"},
-  "version": "0.1.0",
+  "author": {
+    "name": "Mariano Aloi",
+    "email": "mariano@aloi.com.br"
+  },
+  "version": "2.0.50",
   "description": "Keyboard-first media triage, cutter and duplicate finder (Electron + React + Redux Toolkit + TypeScript)",
   "private": true,
   "license": "ISC",
@@ -11,7 +14,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "npm version patch --no-git-tag-version && electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
@@ -25,6 +28,7 @@
     "dist:win": "npm run build && electron-builder --win"
   },
   "dependencies": {
+    "onnxruntime-node": "^1.31.1",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
@@ -33,6 +37,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@eslint/js": "^9.39.5",
+    "@maloi/media-library": "file:../media_library",
     "@mui/icons-material": "^9.5.0",
     "@mui/material": "^9.5.0",
     "@playwright/test": "^1.64.0",

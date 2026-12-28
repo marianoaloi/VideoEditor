@@ -15,5 +15,76 @@
             "command": "npm run dev",
             "cwd": "${workspaceFolder}"
         }
+        ,
+        {
+            "type": "node-terminal",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "name": "start",
+            "request": "launch",
+            "command": "npm run start",
+            "cwd": "${workspaceFolder}"
+        }
+        ,
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Current Test File (Vitest)",
+            "autoAttachChildProcesses": true,
+            "skipFiles": [
+                "<node_internals>/**",
+                "**/node_modules/**"
+            ],
+            "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+            "args": [
+                "run",
+                "${relativeFile}",
+                "--no-file-parallelism"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+        ,
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Main Process",
+            "cwd": "${workspaceRoot}",
+            "runtimeExecutable": "${workspaceRoot}/node_modules/.bin/electron-vite",
+            "windows": {
+                "runtimeExecutable": "${workspaceRoot}/node_modules/.bin/electron-vite.cmd"
+            },
+            "runtimeArgs": [
+                "--sourcemap"
+            ],
+            "env": {
+                "REMOTE_DEBUGGING_PORT": "9222"
+            }
+        }
+        ,
+        {
+            "type": "chrome",
+            "request": "attach",
+            "name": "Debug Renderer Process",
+            "port": 9222,
+            "webRoot": "${workspaceFolder}/src/renderer",
+            "timeout": 60000,
+            "presentation": {
+                "hidden": true
+            }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Debug All",
+            "configurations": [
+                "Debug Main Process",
+                "Debug Renderer Process"
+            ],
+            "presentation": {
+                "order": 1
+            }
+        }
     ]
 }

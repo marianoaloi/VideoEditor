@@ -12,9 +12,9 @@ import type { TriageItem } from '../../app/triage/triageCore'
 export const TIMER_MIN_MS = 100
 export const TIMER_MAX_MS = 60000
 
-/** One wheel notch: `direction` +1 (wheel up) lengthens, -1 shortens; step 100 ms from 300, else 10. */
+/** One wheel notch: `direction` +1 (wheel up) lengthens, -1 shortens; step 100 ms above 500 ms, else 10. */
 export function stepInterval(ms: number, direction: 1 | -1): number {
-  const step = ms >= 300 ? 100 : 10
+  const step = ms > 500 ? 100 : 10
   return Math.min(TIMER_MAX_MS, Math.max(TIMER_MIN_MS, ms + step * direction))
 }
 
@@ -54,6 +54,40 @@ export function mainStripItems(items: readonly TriageItem[], cursor: number, cou
   for (let i = cursor; i < items.length && out.length < count; i += 1) {
     const item = items[i]
     if (item?.status === 'pending') out.push(item)
+  }
+  return out
+}
+
+// ---- auto-advance slide (FLIP) -----------------------------------------------------------
+
+export interface TileRect {
+  left: number
+  width: number
+}
+
+/** Cap a soft, visible slide to a sane range regardless of the configured auto-advance interval. */
+export function slideDurationMs(intervalMs: number): number {
+  return Math.max(150, Math.min(intervalMs, 450))
+}
+
+/**
+ * FLIP delta for each strip tile: a tile that was already on screen slides from its previous
+ * slot; one that just entered (no previous rect, e.g. the timer pushed it into view) slides in
+ * from the strip's right edge. Zero deltas are omitted: nothing to animate.
+ */
+export function slideDeltas(
+  ids: readonly string[],
+  prevRects: ReadonlyMap<string, TileRect>,
+  nextRects: ReadonlyMap<string, TileRect>,
+  containerRight: number
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const id of ids) {
+    const next = nextRects.get(id)
+    if (next === undefined) continue
+    const prev = prevRects.get(id)
+    const dx = prev !== undefined ? prev.left - next.left : containerRight - next.left
+    if (dx !== 0) out.set(id, dx)
   }
   return out
 }

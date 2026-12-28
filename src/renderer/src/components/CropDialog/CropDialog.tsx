@@ -4,13 +4,8 @@
  * mapping in `@shared/core/adjustments`. Modal keymap scope `crop`.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import Typography from '@mui/material/Typography'
 import { buildCropResult, slidersFromResult, snapToQuarterTurns, type SliderValues } from '@shared/core/adjustments'
 import {
   displayedSize,
@@ -31,6 +26,7 @@ import { useNotify } from '../../app/notifications/notify'
 import CropSliders from './CropSliders'
 import CropStage from './CropStage'
 import { moveSelection, pressSelection, releaseSelection, type SelectionModel } from './selection'
+import { ActionsRow, ActionsSpacer, DialogBody, PaddedNote, StageArea, StyledDialogTitle } from './CropDialog.styled'
 import type { CropDialogProps, CropResult } from './types'
 import { useElementSize, useLoadedImage } from './hooks'
 
@@ -93,7 +89,7 @@ function useCropState(props: CropDialogProps) {
 }
 
 export default function CropDialog(props: CropDialogProps) {
-  const { open, image, mode, title, detectBars, onAccept, onCancel } = props
+  const { open, image, mode, title, detectBars, detectClassBox, onAccept, onCancel } = props
   const dispatch = useAppDispatch()
   const notify = useNotify()
   const { state, source, setSliders, setSelection } = useCropState(props)
@@ -141,11 +137,23 @@ export default function CropDialog(props: CropDialogProps) {
       notify.apiError(error, 'Strip Image')
     }
   }, [detectBars, source, sliders.rotation, setSelection, notify])
+  const stripByClass = useCallback(async () => {
+    if (detectClassBox === undefined) return
+    try {
+      const box = await detectClassBox()
+      if (box === null) return // the model chooser was cancelled; nothing to report
+      const rect = toFloat(sourceToDisplayed(box, source, sliders.rotation))
+      setSelection({ rect, drag: null })
+    } catch (error: unknown) {
+      notify.apiError(error, 'Strip by Class')
+    }
+  }, [detectClassBox, source, sliders.rotation, setSelection, notify])
 
   const bindings: KeyBinding[] = [
     { id: 'crop.apply', keys: ['Ctrl+Shift+S', 'Ctrl+Alt+X', 'Enter'], description: 'Apply the crop and adjustments', allowInInput: true, run: accept },
     { id: 'crop.cancel', keys: ['Escape'], description: 'Cancel without a change', allowInInput: true, run: onCancel },
     { id: 'crop.strip', keys: ['Ctrl+Shift+D'], description: 'Strip Image: select the picture area', enabled: detectBars !== undefined, allowInInput: true, run: () => void strip() },
+    { id: 'crop.stripByClass', keys: ['Ctrl+Shift+C'], description: 'Strip by Class: select the detected box', enabled: detectClassBox !== undefined, allowInInput: true, run: () => void stripByClass() },
     { id: 'crop.vertical', keys: ['Ctrl+Shift+A'], description: 'Vertical Default: full height, then apply', allowInInput: true, run: () => applyDefault(verticalDefaultRect) },
     { id: 'crop.horizontal', keys: ['Ctrl+Shift+F'], description: 'Horizontal Default: full width, then apply', allowInInput: true, run: () => applyDefault(horizontalDefaultRect) }
   ]
@@ -153,11 +161,11 @@ export default function CropDialog(props: CropDialogProps) {
 
   const rotationStep = mode === 'video' ? 90 : 1
   return (
-    <Dialog open={open} onClose={(_, reason) => reason !== 'escapeKeyDown' && onCancel()} maxWidth={false} aria-labelledby="crop-dialog-title">
-      <Box sx={{ width: '92vw', height: '88vh', display: 'flex', flexDirection: 'column' }}>
-        <DialogTitle id="crop-dialog-title" sx={{ pb: 1 }}>{title === undefined ? 'Crop' : `Cut ${title}`}</DialogTitle>
+    <Dialog open={open} onClose={onCancel} maxWidth={false} aria-labelledby="crop-dialog-title">
+      <DialogBody>
+        <StyledDialogTitle id="crop-dialog-title">{title === undefined ? 'Crop' : `Cut ${title}`}</StyledDialogTitle>
         <CropSliders values={sliders} rotationStep={rotationStep} onChange={setSliders} />
-        <DialogContent ref={areaRef} sx={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', bgcolor: 'action.hover' }}>
+        <StageArea ref={areaRef}>
           <CropStage
             image={loaded.image}
             source={source}
@@ -169,30 +177,33 @@ export default function CropDialog(props: CropDialogProps) {
             onMove={(p) => setSelection((m) => moveSelection(m, p, scale, display))}
             onRelease={() => setSelection(releaseSelection)}
           />
-        </DialogContent>
+        </StageArea>
         {loaded.error && (
-          <Typography color="error" sx={{ px: 3 }}>
+          <PaddedNote color="error">
             The picture could not be loaded.
-          </Typography>
+          </PaddedNote>
         )}
         {mode === 'image' && (
-          <Typography variant="caption" color="text.secondary" sx={{ px: 3 }}>
+          <PaddedNote variant="caption" color="text.secondary">
             Without a selection the adjustments apply to the whole image. Drag to select; corners resize.
-          </Typography>
+          </PaddedNote>
         )}
-        <DialogActions sx={{ justifyContent: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
+        <ActionsRow>
           {detectBars !== undefined && (
             <Button onClick={() => void strip()}>Strip Image [Ctrl+Shift+D]</Button>
           )}
+          {detectClassBox !== undefined && (
+            <Button onClick={() => void stripByClass()}>Strip by Class [Ctrl+Shift+C]</Button>
+          )}
           <Button onClick={() => applyDefault(verticalDefaultRect)}>Vertical Default [Ctrl+Shift+A]</Button>
           <Button onClick={() => applyDefault(horizontalDefaultRect)}>Horizontal Default [Ctrl+Shift+F]</Button>
-          <Box sx={{ flex: 1 }} />
+          <ActionsSpacer />
           <Button onClick={onCancel}>Cancel [Esc]</Button>
           <Button variant="contained" onClick={accept}>
             Apply [Ctrl+Shift+S]
           </Button>
-        </DialogActions>
-      </Box>
+        </ActionsRow>
+      </DialogBody>
     </Dialog>
   )
 }

@@ -1,16 +1,13 @@
 /** Queue table, per-job progress and the log view of the selected job. */
 import { useEffect, useState } from 'react'
-import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import LinearProgress from '@mui/material/LinearProgress'
 import Paper from '@mui/material/Paper'
-import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
-import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
@@ -19,6 +16,17 @@ import { useAppDispatch, useAppSelector } from '@renderer/app/hooks'
 import { useNotify } from '@renderer/app/notifications/notify'
 import { basename } from '@shared/core/paths'
 import type { JobStatus } from '@shared/domain/job'
+import {
+  ActionsCell,
+  ClickableRow,
+  LogBody,
+  LogErrorAlert,
+  LogHeaderStack,
+  LogPaper,
+  LogTitle,
+  ProgressHeaderCell,
+  QueueTableContainer
+} from './JobQueue.styled'
 import { isActive } from './jobsLogic'
 import { cancelJob, enqueueFiles, jobSelected, type JobItem } from './jobsSlice'
 
@@ -41,26 +49,18 @@ function LogView({ job }: { job: JobItem }) {
       .catch((error: unknown) => toast.apiError(error, 'Reading the log'))
   }
   return (
-    <Paper variant="outlined" sx={{ p: 1, mt: 1 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Typography variant="subtitle2" sx={{ flex: 1 }} noWrap>
+    <LogPaper variant="outlined">
+      <LogHeaderStack direction="row" spacing={1}>
+        <LogTitle variant="subtitle2" noWrap>
           Log: {basename(job.videoPath)}
-        </Typography>
+        </LogTitle>
         <Button onClick={loadFull}>Load full log</Button>
-      </Stack>
-      {job.error === null ? null : (
-        <Alert severity="error" sx={{ my: 1 }}>
-          {job.error.message}
-        </Alert>
-      )}
-      <Box
-        component="pre"
-        aria-label="Job log"
-        sx={{ m: 0, mt: 1, maxHeight: 220, overflow: 'auto', fontFamily: 'monospace', fontSize: 12 }}
-      >
+      </LogHeaderStack>
+      {job.error === null ? null : <LogErrorAlert severity="error">{job.error.message}</LogErrorAlert>}
+      <LogBody component="pre" aria-label="Job log">
         {lines.length === 0 ? '(no output yet)' : lines.join('\n')}
-      </Box>
-    </Paper>
+      </LogBody>
+    </LogPaper>
   )
 }
 
@@ -80,13 +80,13 @@ export default function JobQueue() {
 
   return (
     <Box>
-      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 280 }}>
+      <QueueTableContainer component={Paper} variant="outlined">
         <Table stickyHeader aria-label="Job queue">
           <TableHead>
             <TableRow>
               <TableCell>Video</TableCell>
               <TableCell>Status</TableCell>
-              <TableCell sx={{ width: 220 }}>Progress</TableCell>
+              <ProgressHeaderCell>Progress</ProgressHeaderCell>
               <TableCell>Actions</TableCell>
             </TableRow>
           </TableHead>
@@ -97,12 +97,11 @@ export default function JobQueue() {
               </TableRow>
             ) : null}
             {jobs.map((job) => (
-              <TableRow
+              <ClickableRow
                 key={job.id}
                 hover
                 selected={job.id === selectedId}
                 onClick={() => dispatch(jobSelected(job.id))}
-                sx={{ cursor: 'pointer' }}
               >
                 <TableCell title={job.videoPath}>
                   {basename(job.videoPath)} {job.mode === 2 ? '(concat)' : ''}
@@ -122,7 +121,7 @@ export default function JobQueue() {
                     {job.speed === null ? '' : ` ${job.speed.toFixed(1)}x`}
                   </Typography>
                 </TableCell>
-                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                <ActionsCell>
                   {isActive(job) ? (
                     <Button
                       onClick={(e) => {
@@ -142,12 +141,12 @@ export default function JobQueue() {
                       Reprocess
                     </Button>
                   )}
-                </TableCell>
-              </TableRow>
+                </ActionsCell>
+              </ClickableRow>
             ))}
           </TableBody>
         </Table>
-      </TableContainer>
+      </QueueTableContainer>
       {selected === undefined ? null : <LogView job={selected} />}
     </Box>
   )

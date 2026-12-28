@@ -1,5 +1,4 @@
 /** The cell pair of one member: thumbnail (picture cell) and info cell (duplicates-thumbs.md §8.3). */
-import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
 import { formatSize } from '@shared/core/timeFormat'
@@ -7,6 +6,7 @@ import type { HashKind } from '@shared/domain/hash'
 import { toMediaUrl } from '@shared/ipc/mediaUrl'
 import { call } from '../../app/api'
 import { difBadge, type FileFacts, type TableMember } from './grouping'
+import { BlockCaption, DifLabel, InfoBox, PictureCellBox, Thumbnail } from './MemberCells.styled'
 
 export const DEFAULT_CELL = 310
 export const INFO_WIDTH = 300
@@ -42,32 +42,33 @@ export function PictureCell(props: { member: TableMember; kind: HashKind; size: 
   const mosaic = useMosaicUrl(member.path, !isImage)
   const src = isImage ? toMediaUrl(member.path) : mosaic.url
   return (
-    <Box sx={{ width: size, height: size, flex: 'none', display: 'grid', placeItems: 'center' }}>
+    <PictureCellBox $size={size}>
       {src === null ? (
         <Typography variant="caption" color={mosaic.failed ? 'error' : 'text.secondary'}>
           {mosaic.failed ? 'No thumbnail' : 'Loading...'}
         </Typography>
       ) : (
-        <img
+        <Thumbnail
           src={src}
           alt={splitPath(member.path).name}
           loading="lazy"
           draggable={false}
-          style={{ width: size - 10, height: size - 10, objectFit: isImage ? 'fill' : 'contain' }}
+          $size={size}
+          $fill={isImage}
         />
       )}
-    </Box>
+    </PictureCellBox>
   )
 }
 
 function DifSlot(props: { firstSize: number; size: number }) {
   const badge = difBadge(props.firstSize, props.size)
   if (badge.kind === 'none') return null
-  if (badge.kind === 'blue') return <Typography sx={{ color: '#0d47a1', fontWeight: 700 }}>DIF</Typography>
+  if (badge.kind === 'blue') return <DifLabel $tone="blue">DIF</DifLabel>
   return (
-    <Typography sx={{ color: '#c62828', fontWeight: 700 }}>
+    <DifLabel $tone="red">
       DIF <span data-testid="dif-percent">{badge.percent}%</span>
-    </Typography>
+    </DifLabel>
   )
 }
 
@@ -82,25 +83,15 @@ export function InfoCell(props: {
   const { dir, name } = splitPath(member.path)
   const isImage = kind === 'image'
   return (
-    <Box
-      sx={{
-        width: INFO_WIDTH,
-        height,
-        flex: 'none',
-        p: 1,
-        overflow: 'auto',
-        wordBreak: 'break-all',
-        ...(isImage ? { bgcolor: '#fff59d', color: '#0d1b6b' } : {})
-      }}
-    >
+    <InfoBox $width={INFO_WIDTH} $height={height} $isImage={isImage}>
       {isImage ? (
         <>
           <Typography variant="h6" component="h3">
             {facts ? `(${facts.height}, ${facts.width}, 3)` : 'Empty'}
           </Typography>
           <Typography variant="body2">{name}</Typography>
-          <Typography variant="caption" sx={{ display: 'block' }}>{member.row.root}</Typography>
-          <Typography variant="caption" sx={{ display: 'block' }}>{member.value}</Typography>
+          <BlockCaption variant="caption">{member.row.root}</BlockCaption>
+          <BlockCaption variant="caption">{member.value}</BlockCaption>
           <Typography variant="body2">{formatSize(member.row.sizeFile)}</Typography>
           <DifSlot firstSize={firstSize} size={member.row.sizeFile} />
         </>
@@ -110,12 +101,12 @@ export function InfoCell(props: {
           <Typography variant="body2">
             {facts ? `${facts.bitrateKbps}K ${facts.width}X${facts.height}` : '...'}
           </Typography>
-          <Typography variant="caption" sx={{ display: 'block' }}>{member.value}</Typography>
+          <BlockCaption variant="caption">{member.value}</BlockCaption>
           <Typography variant="body2">{name}</Typography>
-          <Typography variant="caption" sx={{ display: 'block' }}>{dir}</Typography>
+          <BlockCaption variant="caption">{dir}</BlockCaption>
           <Typography variant="body2">{formatSize(facts?.sizeBytes ?? member.row.sizeFile)}</Typography>
         </>
       )}
-    </Box>
+    </InfoBox>
   )
 }

@@ -1,9 +1,8 @@
 /** Virtualised table: one row per duplicate group, one picture+info pair per member. */
-import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { RefObject } from 'react'
 import type { HashKind } from '@shared/domain/hash'
+import { EmptyMessage, MemberCellBox, RowBox, ScrollContainer, VirtualSpacer } from './DuplicatesTable.styled'
 import { InfoCell, INFO_WIDTH, PictureCell } from './MemberCells'
 import { pathKey } from '@shared/core/duplicates'
 import type { FactsMap, TableRow } from './grouping'
@@ -30,41 +29,35 @@ export default function DuplicatesTable(props: DuplicatesTableProps) {
   })
   const chosen = new Set(selected.map((p) => pathKey(p)))
   return (
-    <Box ref={scrollRef} data-testid="dup-scroll" sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+    <ScrollContainer ref={scrollRef} data-testid="dup-scroll">
       {rows.length === 0 && (
-        <Typography sx={{ p: 2 }} color="text.secondary">No duplicate groups for this key.</Typography>
+        <EmptyMessage color="text.secondary">No duplicate groups for this key.</EmptyMessage>
       )}
-      <Box sx={{ height: virtualizer.getTotalSize(), position: 'relative', minWidth: 'max-content' }}>
+      <VirtualSpacer $height={virtualizer.getTotalSize()}>
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index]
           if (row === undefined) return null
           const firstSize = row.members[0]?.row.sizeFile ?? 0
           return (
-            <Box
+            <RowBox
               key={row.id}
               data-testid="dup-row"
-              sx={{ position: 'absolute', top: 0, left: 0, display: 'flex', height: cellSize }}
+              $height={cellSize}
               style={{ transform: `translateY(${item.start}px)` }}
             >
               {row.members.map((member) => {
                 const isSel = chosen.has(pathKey(member.path))
                 return (
-                  <Box
+                  <MemberCellBox
                     key={member.path}
                     role="button"
                     aria-pressed={isSel}
                     aria-label={member.path}
                     data-selected={isSel}
                     onClick={() => onToggle(member.path)}
-                    sx={{
-                      display: 'flex',
-                      width: cellSize + INFO_WIDTH,
-                      height: cellSize,
-                      cursor: 'pointer',
-                      border: 2,
-                      borderColor: isSel ? 'primary.main' : 'divider',
-                      bgcolor: isSel ? 'action.selected' : 'transparent'
-                    }}
+                    $width={cellSize + INFO_WIDTH}
+                    $height={cellSize}
+                    $selected={isSel}
                   >
                     <PictureCell member={member} kind={kind} size={cellSize} />
                     <InfoCell
@@ -74,13 +67,13 @@ export default function DuplicatesTable(props: DuplicatesTableProps) {
                       firstSize={firstSize}
                       height={cellSize}
                     />
-                  </Box>
+                  </MemberCellBox>
                 )
               })}
-            </Box>
+            </RowBox>
           )
         })}
-      </Box>
-    </Box>
+      </VirtualSpacer>
+    </ScrollContainer>
   )
 }

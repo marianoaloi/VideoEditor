@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cropLabel,
   displayedSize,
   displayedToSource,
   fitRectToImage,
@@ -146,12 +145,6 @@ describe('defaults and labels', () => {
       w: 640,
       h: 60
     })
-  })
-
-  it('quick-cut label is y1,y2,x1,x2 (image TV-26/27/28)', () => {
-    expect(cropLabel({ x: 200, y: 150, w: 400, h: 300 })).toBe('150,450,200,600')
-    expect(cropLabel({ x: 51, y: 26, w: 157, h: 120 })).toBe('26,146,51,208')
-    expect(cropLabel({ x: 20, y: 10, w: 300, h: 200 })).toBe('10,210,20,320')
   })
 
   it('fitScale keeps the aspect ratio', () => {

@@ -4,13 +4,8 @@
  * operator as a notification and nothing is saved.
  */
 import { useEffect, useMemo, useState } from 'react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Chip from '@mui/material/Chip'
-import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
-import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useAppDispatch, useAppSelector } from '@renderer/app/hooks'
 import { useKeymap } from '@renderer/app/keymap/useKeymap'
@@ -24,6 +19,19 @@ import FieldControl from './FieldControl'
 import { buildPatch, getIn, SECTIONS, setIn, type FieldDef } from './fields'
 import HooksEditor from './HooksEditor'
 import { loadSettings, resetSettings, updateSettings } from './settingsSlice'
+import {
+  ActionsBar,
+  ActionsSpacer,
+  EncoderChip,
+  EncodersBox,
+  LoadingAlert,
+  ScreenRoot,
+  ScrollArea,
+  SectionGrid,
+  SectionTabs,
+  ToolsAlert,
+  ValidationAlert
+} from './SettingsScreen.styled'
 
 type TabId = SettingsSection
 
@@ -48,10 +56,9 @@ function ToolsPanel({
   onRefresh: () => void
 }) {
   return (
-    <Alert
+    <ToolsAlert
       severity={tools?.ffmpeg ? 'info' : 'warning'}
       action={<Button onClick={onRefresh}>Detect again</Button>}
-      sx={{ mb: 2 }}
     >
       <Typography variant="body2">
         ffmpeg: {tools?.ffmpeg ? `${tools.ffmpeg.path} (${tools.ffmpeg.version ?? 'unknown version'})` : 'not found'}
@@ -61,24 +68,19 @@ function ToolsPanel({
       </Typography>
       {tools?.error ? <Typography variant="body2">{tools.error.message}</Typography> : null}
       {tools && tools.h264Encoders.length > 0 ? (
-        <Box sx={{ mt: 0.5 }}>
+        <EncodersBox>
           <Typography variant="caption">H.264 encoders (click to add to the chain): </Typography>
           {tools.h264Encoders.map((encoder) => (
-            <Chip
-              key={encoder}
-              label={encoder}
-              onClick={() => onPickEncoder(encoder)}
-              sx={{ mr: 0.5 }}
-            />
+            <EncoderChip key={encoder} label={encoder} onClick={() => onPickEncoder(encoder)} />
           ))}
-        </Box>
+        </EncodersBox>
       ) : null}
       {tools && tools.hwaccels.length > 0 ? (
         <Typography variant="caption" component="p">
           Hardware acceleration: {tools.hwaccels.join(', ')}
         </Typography>
       ) : null}
-    </Alert>
+    </ToolsAlert>
   )
 }
 
@@ -92,7 +94,7 @@ function SectionForm({
   onChange: (path: readonly string[], value: unknown) => void
 }) {
   return (
-    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' , marginTop: 1}}>
+    <SectionGrid>
       {fields.map((def) => (
         <FieldControl
           key={def.path.join('.')}
@@ -101,7 +103,7 @@ function SectionForm({
           onChange={(value) => onChange(def.path, value)}
         />
       ))}
-    </Box>
+    </SectionGrid>
   )
 }
 
@@ -169,28 +171,27 @@ export default function SettingsScreen() {
   const section = SECTIONS.find((s) => s.id === tab)
 
   return (
-    <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+    <ScreenRoot>
       <Typography variant="h6" component="h1">
         Settings
       </Typography>
       {current === null ? (
-        <Alert severity={status === 'error' ? 'error' : 'info'} sx={{ mt: 2 }}>
+        <LoadingAlert severity={status === 'error' ? 'error' : 'info'}>
           {status === 'error' ? 'The settings could not be loaded.' : 'Loading settings...'}
-        </Alert>
+        </LoadingAlert>
       ) : (
         <>
-          <Tabs
+          <SectionTabs
             value={tab}
             onChange={(_e, value: TabId) => setTab(value)}
             variant="scrollable"
             aria-label="Settings sections"
-            sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
           >
             {TABS.map(({ id, title }) => (
               <Tab key={id} value={id} label={title} />
             ))}
-          </Tabs>
-          <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', pr: 1 }} key={`${tab}-${String(revision)}`}>
+          </SectionTabs>
+          <ScrollArea key={`${tab}-${String(revision)}`}>
             {section === undefined ? (
               <HooksEditor
                 hooks={current.hooks}
@@ -221,14 +222,14 @@ export default function SettingsScreen() {
                 />
               </>
             )}
-          </Box>
+          </ScrollArea>
           {problems.length > 0 ? (
-            <Alert severity="error" sx={{ mt: 1 }}>
+            <ValidationAlert severity="error">
               {problems.slice(0, 3).join('; ')}
               {problems.length > 3 ? ` (+${String(problems.length - 3)} more)` : ''}
-            </Alert>
+            </ValidationAlert>
           ) : null}
-          <Stack direction="row" spacing={1} sx={{ pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          <ActionsBar direction="row" spacing={1}>
             <Button
               variant="contained"
               onClick={save}
@@ -240,11 +241,11 @@ export default function SettingsScreen() {
             <Button onClick={revert} disabled={!dirty}>
               Revert
             </Button>
-            <Box sx={{ flex: 1 }} />
+            <ActionsSpacer />
             <Button color="warning" onClick={() => setConfirmReset(true)}>
               Reset {TABS.find((t) => t.id === tab)?.title} to defaults
             </Button>
-          </Stack>
+          </ActionsBar>
           <ConfirmDialog
             open={confirmReset}
             title="Reset to defaults"
@@ -255,6 +256,6 @@ export default function SettingsScreen() {
           />
         </>
       )}
-    </Box>
+    </ScreenRoot>
   )
 }

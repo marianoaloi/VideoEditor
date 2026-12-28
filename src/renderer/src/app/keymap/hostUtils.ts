@@ -4,8 +4,10 @@ export const WORKSPACE_LABELS: Readonly<Record<WorkspaceId, string>> = {
   videoTriage: 'Video Triage',
   imageTriage: 'Image Triage',
   cutter: 'Cutter',
+  soundCutter: 'Sound Cutter',
   jobs: 'Jobs',
   duplicates: 'Duplicates',
+  recognition: 'Recognition',
   settings: 'Settings'
 }
 

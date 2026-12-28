@@ -13,7 +13,10 @@ asarUnpack:
   # Native addons cannot load from inside app.asar: keep sharp and its @img/* binaries on disk.
   - node_modules/sharp/**
   - node_modules/@img/**
-# sharp ships N-API prebuilds; there is nothing to rebuild against Electron.
+  # onnxruntime-node ships one prebuilt .node binding + runtime DLL/dylib/so per platform
+  # under bin/napi-v6/<platform>/<arch>/ (Recognition's AI inference, main process only).
+  - node_modules/onnxruntime-node/bin/**
+# sharp and onnxruntime-node ship N-API prebuilds; there is nothing to rebuild against Electron.
 npmRebuild: false
 win:
   executableName: VideoEditor

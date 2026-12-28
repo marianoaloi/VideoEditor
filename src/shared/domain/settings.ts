@@ -84,7 +84,12 @@ export const VideoTriageSettingsSchema = z.object({
   /** Off = "Disable Analise Video": browse without player or ffprobe. */
   analyse: z.boolean(),
   /** "Error move R": move files ffprobe can't read straight to R/. */
-  errorMoveR: z.boolean()
+  errorMoveR: z.boolean(),
+  /**
+   * The `.maloi` model used by "Cut by focus classes" (key L); `null` until the user picks one.
+   * A missing or invalid stored value becomes `null` instead of resetting the whole section.
+   */
+  maloiPath: AbsPathSchema.nullable().catch(null)
 });
 
 export const ThumbsSettingsSchema = z.object({
@@ -107,6 +112,12 @@ export const ImageTriageSettingsSchema = z.object({
   sendPreclean: z.boolean()
 });
 
+export const RecognitionSettingsSchema = z.object({
+  /** How many images the viewer shows side by side, 1..6: many to compare boxes across
+   * pictures, or just 1 to focus on a single busy image. */
+  panelCount: z.number().int().min(1).max(6)
+});
+
 export const HooksSettingsSchema = z.object({
   uploadOutputs: CommandTemplateSchema,
   uploadAll: CommandTemplateSchema,
@@ -126,6 +137,7 @@ export const SettingsSchema = z.object({
   videoTriage: VideoTriageSettingsSchema,
   thumbs: ThumbsSettingsSchema,
   imageTriage: ImageTriageSettingsSchema,
+  recognition: RecognitionSettingsSchema,
   hooks: HooksSettingsSchema
 });
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -138,6 +150,7 @@ export const SETTINGS_SECTIONS = [
   'videoTriage',
   'thumbs',
   'imageTriage',
+  'recognition',
   'hooks'
 ] as const satisfies readonly (keyof Settings)[];
 export const SettingsSectionSchema = z.enum(SETTINGS_SECTIONS);
@@ -193,7 +206,7 @@ export const DEFAULT_SETTINGS: Settings = {
     concurrency: 2
   },
   player: { stayOnTop: true, startPaused: false, volume: 0.5 },
-  videoTriage: { analyse: true, errorMoveR: false },
+  videoTriage: { analyse: true, errorMoveR: false, maloiPath: null },
   thumbs: { cacheDir: null, enabled: false, prefetch: 2 },
   imageTriage: {
     visibleCount: 5,
@@ -202,6 +215,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoAdvanceMs: 1000,
     sendPreclean: true
   },
+  recognition: { panelCount: 4 },
   hooks: DEFAULT_HOOKS
 };
 

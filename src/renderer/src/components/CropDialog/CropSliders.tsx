@@ -1,7 +1,7 @@
 /** Brightness / contrast / rotation sliders of the CropDialog. Double-click resets one slider. */
-import Box from '@mui/material/Box'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
+import { SliderCell, SlidersRow } from './CropSliders.styled'
 import {
   BRIGHTNESS_MAX,
   BRIGHTNESS_MIN,
@@ -39,7 +39,7 @@ interface RowProps {
 function SliderRow(props: RowProps) {
   const { label, value, display, min, max, step, neutral, shiftStep, marks, onValue } = props
   return (
-    <Box sx={{ flex: 1, minWidth: 180, px: 1 }}>
+    <SliderCell>
       <Typography variant="caption" id={`crop-${label}`}>
         {label}: {display}
       </Typography>
@@ -55,14 +55,14 @@ function SliderRow(props: RowProps) {
         onChange={(_, v) => onValue(Array.isArray(v) ? (v[0] ?? neutral) : v)}
         onDoubleClick={() => onValue(neutral)}
       />
-    </Box>
+    </SliderCell>
   )
 }
 
 export default function CropSliders({ values, rotationStep, onChange }: Props) {
   const set = (patch: Partial<SliderValues>): void => onChange({ ...values, ...patch })
   return (
-    <Box sx={{ display: 'flex', gap: 2, px: 2, flexWrap: 'wrap' }}>
+    <SlidersRow>
       <SliderRow
         label="Brightness"
         value={values.brightness}
@@ -95,6 +95,6 @@ export default function CropSliders({ values, rotationStep, onChange }: Props) {
         {...(rotationStep < 45 ? { shiftStep: 45 } : {})}
         onValue={(rotation) => set({ rotation })}
       />
-    </Box>
+    </SlidersRow>
   )
 }

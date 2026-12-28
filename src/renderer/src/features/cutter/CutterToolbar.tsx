@@ -1,9 +1,8 @@
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Tooltip from '@mui/material/Tooltip'
-import Typography from '@mui/material/Typography'
 import { ProcessingMode } from '@shared/domain/job'
 import { useAppSelector } from '../../app/hooks'
+import { PathLabel, Toolbar } from './CutterToolbar.styled'
 import type { CutterActions } from './useCutterActions'
 
 interface CutterToolbarProps {
@@ -17,7 +16,7 @@ export function CutterToolbar({ actions, openCrop, onClose }: CutterToolbarProps
   const { videoPath, draft, dirty } = useAppSelector((s) => s.cutter)
   const open = videoPath !== null
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+    <Toolbar>
       <Tooltip title="Open a video (Ctrl+O)">
         <Button size="small" variant="outlined" onClick={() => void actions.openDialog()}>
           Open
@@ -57,20 +56,15 @@ export function CutterToolbar({ actions, openCrop, onClose }: CutterToolbarProps
           </Button>
         </span>
       </Tooltip>
-      <Typography
-        variant="body2"
-        noWrap
-        title={videoPath ?? ''}
-        sx={{ flex: 1, minWidth: 0, color: 'text.secondary' }}
-      >
+      <PathLabel variant="body2" noWrap title={videoPath ?? ''}>
         {videoPath ?? 'No video open'}
         {dirty ? ' *' : ''}
-      </Typography>
+      </PathLabel>
       {open && (
         <Button size="small" onClick={onClose}>
           Close
         </Button>
       )}
-    </Box>
+    </Toolbar>
   )
 }

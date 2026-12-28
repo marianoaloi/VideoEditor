@@ -1,22 +1,18 @@
 /** Drag-and-drop table (research ffmpeg-jobs §11): videos with their ffprobe columns. */
 import { useState, type DragEvent } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Paper from '@mui/material/Paper'
-import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
-import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
-import Typography from '@mui/material/Typography'
 import { call } from '@renderer/app/api'
 import { collectDroppedPaths } from '@renderer/app/dropFiles'
 import { useAppDispatch, useAppSelector } from '@renderer/app/hooks'
 import { workspaceActivated } from '@renderer/app/keymap/keymapSlice'
 import { useNotify } from '@renderer/app/notifications/notify'
 import { openCutterVideo } from '../cutter/cutterSlice'
+import { DropHeaderStack, DropTableContainer, DropTitle, DropZone, EmptyDropArea, InfoCell, ActionsCell } from './DropTable.styled'
 import { addVideos, processRows } from './jobsActions'
 import { infoColumns } from './jobsLogic'
 import { enqueueFiles, rowsRemoved, type DropRow } from './jobsSlice'
@@ -29,9 +25,9 @@ function RowCells({ row }: { row: DropRow }) {
   return (
     <>
       {cells.map((text, i) => (
-        <TableCell key={HEADERS[i] + String(i)} title={i === 0 ? row.path : undefined} sx={{ whiteSpace: 'nowrap' }}>
+        <InfoCell key={HEADERS[i] + String(i)} title={i === 0 ? row.path : undefined}>
           {i === 0 && row.error !== null ? `${text} (${row.error})` : text}
-        </TableCell>
+        </InfoCell>
       ))}
     </>
   )
@@ -80,7 +76,7 @@ export default function DropTable() {
   }
 
   return (
-    <Paper
+    <DropZone
       variant="outlined"
       aria-label="Drop videos here"
       onDragOver={(e) => {
@@ -89,12 +85,10 @@ export default function DropTable() {
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      sx={{ p: 1, borderStyle: over ? 'dashed' : 'solid', borderColor: over ? 'primary.main' : 'divider' }}
+      $over={over}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
-        <Typography variant="subtitle2" sx={{ flex: 1 }}>
-          Drag and drop videos ({rows.length})
-        </Typography>
+      <DropHeaderStack direction="row" spacing={1}>
+        <DropTitle variant="subtitle2">Drag and drop videos ({rows.length})</DropTitle>
         <Button onClick={pickFiles}>Add videos</Button>
         <Button variant="contained" onClick={() => void dispatch(processRows())} disabled={rows.length === 0}>
           Process all
@@ -102,11 +96,11 @@ export default function DropTable() {
         <Button onClick={() => dispatch(rowsRemoved(undefined))} disabled={rows.length === 0}>
           Clear table
         </Button>
-      </Stack>
+      </DropHeaderStack>
       {rows.length === 0 ? (
-        <Box sx={{ p: 3, textAlign: 'center', color: 'text.secondary' }}>Drop video files here</Box>
+        <EmptyDropArea>Drop video files here</EmptyDropArea>
       ) : (
-        <TableContainer sx={{ maxHeight: 260 }}>
+        <DropTableContainer>
           <Table stickyHeader aria-label="Dropped videos">
             <TableHead>
               <TableRow>
@@ -120,17 +114,17 @@ export default function DropTable() {
               {rows.map((row) => (
                 <TableRow key={row.path} hover>
                   <RowCells row={row} />
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <ActionsCell>
                     <Button onClick={() => dispatch(rowsRemoved([row.path]))}>Remove</Button>
                     <Button onClick={() => openInCutter(row.path)}>Open in Cutter</Button>
                     <Button onClick={() => queueWhole(row.path)}>Queue whole video</Button>
-                  </TableCell>
+                  </ActionsCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </DropTableContainer>
       )}
-    </Paper>
+    </DropZone>
   )
 }

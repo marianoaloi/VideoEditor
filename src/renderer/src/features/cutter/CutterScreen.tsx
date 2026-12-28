@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react'
 import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import { fromMsToEnd, pendingLengthMs, totalSelectedMs } from '@shared/core/rangeEditor'
 import { basename } from '@shared/core/paths'
+import { toPercent } from '@shared/core/volume'
 import { ProcessingMode, type Range } from '@shared/domain/job'
 import { pathForFile } from '../../app/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
@@ -38,6 +38,16 @@ import { SaveDiscardDialog } from './SaveDiscardDialog'
 import { useCropFlow } from './useCropFlow'
 import { useCutterActions } from './useCutterActions'
 import { useCutterKeys } from './useCutterKeys'
+import {
+  ControlsRow,
+  EmptyState,
+  MainRow,
+  PlayerColumn,
+  RangesColumn,
+  Screen,
+  VideoBox,
+  VolumeLabel
+} from './CutterScreen.styled'
 
 const WHEEL_SEEK_MS = 5000
 
@@ -130,25 +140,19 @@ export default function CutterScreen() {
     if (next.steps !== 0) actions.seekBy(next.steps * WHEEL_SEEK_MS)
   }
 
-  const volumePercent = Math.round(player.volume * 100)
+  const volumePercent = toPercent(player.volume)
   const selectedMs = totalSelectedMs(draft.ranges, duration)
   const editor = { ranges: draft.ranges, pendingStartMs: draft.pendingStartMs }
 
   return (
-    <Box
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={onDrop}
-      sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, p: 1, gap: 1 }}
-    >
+    <Screen onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
       <CutterToolbar actions={actions} openCrop={() => void crop.start()} onClose={requestClose} />
       {videoPath === null ? (
-        <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
-          Open a video (Ctrl+O) or drop one here.
-        </Typography>
+        <EmptyState color="text.secondary">Open a video (Ctrl+O) or drop one here.</EmptyState>
       ) : (
-        <Box sx={{ display: 'flex', gap: 1, flex: 1, minHeight: 0 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, gap: 1 }}>
-            <Box
+        <MainRow>
+          <PlayerColumn>
+            <VideoBox
               ref={videoBoxRef}
               onPointerDown={(event) => {
                 scrubbing.current = event.button === 0
@@ -157,7 +161,6 @@ export default function CutterScreen() {
               onPointerUp={() => {
                 scrubbing.current = false
               }}
-              sx={{ flex: 1, minHeight: 120, bgcolor: 'common.black', position: 'relative' }}
             >
               <MediaPlayer
                 ref={playerRef}
@@ -176,7 +179,7 @@ export default function CutterScreen() {
                 onPanChange={zoom.onPanChange}
                 onError={(message, log) => dispatch(notify('error', message, log === undefined ? {} : { log }))}
               />
-            </Box>
+            </VideoBox>
             <Box onWheel={(event) => wheelSeek(event.deltaY)}>
               <RangeSlider
                 durationMs={duration}
@@ -188,7 +191,7 @@ export default function CutterScreen() {
                 onSeek={actions.seekTo}
               />
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <ControlsRow>
               <RangeFields
                 positionMs={player.positionMs}
                 pendingStartMs={draft.pendingStartMs}
@@ -197,7 +200,7 @@ export default function CutterScreen() {
                 onPendingStartTyped={actions.setPendingStart}
                 onMark={actions.mark}
               />
-              <Typography
+              <VolumeLabel
                 variant="body2"
                 aria-label="Volume"
                 title="Volume (mouse wheel)"
@@ -205,13 +208,12 @@ export default function CutterScreen() {
                   event.preventDefault()
                   actions.volumeBy(event.deltaY < 0 ? 1 : -1)
                 }}
-                sx={{ fontFamily: 'monospace', minWidth: 48, cursor: 'ns-resize' }}
               >
                 {volumePercent}%
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ width: 380, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              </VolumeLabel>
+            </ControlsRow>
+          </PlayerColumn>
+          <RangesColumn>
             <TimeRanges
               ranges={draft.ranges as Range[]}
               durationMs={duration}
@@ -227,8 +229,8 @@ export default function CutterScreen() {
                 settings?.thresholds.selection ?? { greenBelowMs: 600000, yellowBelowMs: 1680000 }
               }
             />
-          </Box>
-        </Box>
+          </RangesColumn>
+        </MainRow>
       )}
       {videoPath !== null && settings !== null && (
         <InfoBar
@@ -256,6 +258,6 @@ export default function CutterScreen() {
         }}
         onCancel={() => setConfirmClose(false)}
       />
-    </Box>
+    </Screen>
   )
 }

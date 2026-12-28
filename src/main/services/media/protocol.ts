@@ -12,6 +12,7 @@ export { createMediaRequestHandler } from './mediaRequest'
 export function registerMediaProtocol(ctx: MainContext): void {
   const handler = createMediaRequestHandler({
     allowlist: ctx.allowlist,
+    approvals: ctx.approvals,
     ffmpegConfig: () => ctx.settings.get().ffmpeg
   })
   protocol.handle('media', async (request) => {

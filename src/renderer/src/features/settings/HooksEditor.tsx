@@ -1,10 +1,7 @@
 /** Hooks table (ADR-008): enable, command, args, cwd, env and a "Test" button per hook. */
 import { useState } from 'react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
@@ -28,6 +25,17 @@ import {
   textToArgs,
   textToEnv
 } from './hooksForm'
+import {
+  BuiltInCaption,
+  CommandField,
+  CommandRow,
+  FieldsGrid,
+  HookHeaderRow,
+  HookPaper,
+  HookTriggerCaption,
+  PreviewPre,
+  TestAlert
+} from './HooksEditor.styled'
 
 interface Props {
   hooks: Settings['hooks']
@@ -73,8 +81,8 @@ function HookRow({
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: 1.5 }} component="section" aria-label={meta.label}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 1 }}>
+    <HookPaper variant="outlined" component="section" aria-label={meta.label}>
+      <HookHeaderRow direction="row" spacing={2}>
         <FormControlLabel
           label={<Typography variant="subtitle2">{meta.label}</Typography>}
           control={
@@ -85,21 +93,21 @@ function HookRow({
             />
           }
         />
-        <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
+        <HookTriggerCaption variant="caption" color="text.secondary">
           {meta.trigger}. Placeholders: {meta.provides.join(' ')}
-        </Typography>
+        </HookTriggerCaption>
         <Button variant="outlined" onClick={runTest} aria-label={`Test ${meta.label}`}>
           Test
         </Button>
-      </Stack>
+      </HookHeaderRow>
       {meta.builtIn === undefined ? null : (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+        <BuiltInCaption variant="caption" color="text.secondary" component="p">
           {meta.builtIn}
-        </Typography>
+        </BuiltInCaption>
       )}
-      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', gridColumn: '1 / -1' }}>
-          <TextField
+      <FieldsGrid>
+        <CommandRow direction="row" spacing={1}>
+          <CommandField
             label="Command"
             value={template.command}
             onChange={(e) => patch({ command: e.target.value })}
@@ -109,12 +117,11 @@ function HookRow({
                 ? '.cmd and .bat files cannot be started directly; point at an .exe or a wrapper.'
                 : undefined
             }
-            sx={{ flex: 1 }}
           />
           <Button variant="outlined" onClick={browse} aria-label={`Browse program for ${meta.label}`}>
             Browse
           </Button>
-        </Stack>
+        </CommandRow>
         <TextField
           label="Arguments (one per line)"
           multiline
@@ -147,24 +154,22 @@ function HookRow({
             onChange(e.target.value === '' ? rest : { ...rest, cwd: e.target.value })
           }}
         />
-      </Box>
+      </FieldsGrid>
       {test === null ? null : 'error' in test ? (
-        <Alert severity="error" sx={{ mt: 1 }}>
-          {test.error}
-        </Alert>
+        <TestAlert severity="error">{test.error}</TestAlert>
       ) : (
-        <Alert severity="success" sx={{ mt: 1 }} icon={false}>
-          <Box component="pre" sx={{ m: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
+        <TestAlert severity="success" icon={false}>
+          <PreviewPre component="pre">
             {[
               `command: ${test.preview.command}`,
               ...test.preview.args.map((arg, i) => `arg ${String(i + 1)}: ${arg}`),
               `cwd: ${test.preview.cwd ?? '(none)'}`,
               ...Object.entries(test.preview.env).map(([k, v]) => `env ${k}=${v}`)
             ].join('\n')}
-          </Box>
-        </Alert>
+          </PreviewPre>
+        </TestAlert>
       )}
-    </Paper>
+    </HookPaper>
   )
 }
 
